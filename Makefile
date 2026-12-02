@@ -38,11 +38,11 @@ test-unit:  ## Sólo pruebas unitarias (sin base de datos)
 	cd frontend && npm test
 
 lint:  ## Linters y verificación de tipos
-	cd backend && .venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests && .venv/bin/mypy app
+	cd backend && .venv/bin/ruff check app tests scripts && .venv/bin/ruff format --check app tests scripts && .venv/bin/mypy app
 	cd frontend && npm run lint && npm run typecheck
 
 format:  ## Formatea el código Python
-	cd backend && .venv/bin/ruff check --fix app tests && .venv/bin/ruff format app tests
+	cd backend && .venv/bin/ruff check --fix app tests scripts && .venv/bin/ruff format app tests scripts
 
 contract:  ## Regenera el contrato OpenAPI y los tipos TypeScript
 	cd backend && .venv/bin/python -m app.openapi > ../docs/api/openapi.json
