@@ -57,3 +57,19 @@ async def clean_db(pool: DbPool) -> DbPool:
     async with pool.connection() as conn:
         await conn.execute(f"TRUNCATE {', '.join(TABLES)} CASCADE")
     return pool
+
+
+# --------------------------------------------------------------------------- API
+
+
+TEST_JWT_SECRET = "test-secret-with-at-least-32-bytes-of-entropy!"
+
+
+def make_token(user_id: str, *, secret: str = TEST_JWT_SECRET, expires_in: int = 3600) -> str:
+    import time
+
+    import jwt
+
+    now = int(time.time())
+    claims = {"sub": user_id, "aud": "authenticated", "iat": now, "exp": now + expires_in}
+    return jwt.encode(claims, secret, algorithm="HS256")

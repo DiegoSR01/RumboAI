@@ -137,11 +137,22 @@ class PlacesRepository:
             rows = await (await conn.execute(query, params)).fetchall()
         return [row_to_candidate(r) for r in rows]
 
-    async def get_many(self, ids: Sequence[UUID], lat: float, lon: float) -> list[PlaceCandidate]:
+    async def get_many(
+        self, ids: Sequence[UUID], origin: tuple[float, float] | None = None
+    ) -> list[PlaceCandidate]:
+        """Lugares por id preservando el orden; distancia calculada si se da ``(lat, lon)``."""
+        if not ids:
+            return []
+        distance = (
+            sql.SQL("ST_Distance(p.location, {o})").format(o=_ORIGIN)
+            if origin
+            else sql.SQL("0::float8")
+        )
         query = sql.SQL(
-            "SELECT {proj}, ST_Distance(p.location, {o}) AS distance_m, NULL::float8 AS similarity "
+            "SELECT {proj}, {dist} AS distance_m, NULL::float8 AS similarity "
             "FROM places p WHERE p.id = ANY(%(ids)s)"
-        ).format(proj=_PROJECTION, o=_ORIGIN)
+        ).format(proj=_PROJECTION, dist=distance)
+        lat, lon = origin or (0.0, 0.0)
         async with self._pool.connection() as conn:
             rows = await (
                 await conn.execute(query, {"ids": list(ids), "lat": lat, "lon": lon})
