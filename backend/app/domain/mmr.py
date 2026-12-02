@@ -5,10 +5,11 @@
 donde ``S_ventana`` son los primeros ``window`` resultados ya elegidos (Top-3 por
 especificación). La redundancia penaliza:
   - misma cadena/marca → redundancia total (1.0),
-  - misma subcategoría  → 0.6,
-  - a menos de ``near_m`` metros → 0.6,
+  - a menos de ``near_m`` metros → 0.5,
+  - misma subcategoría  → 0.1 (leve: si la persona pide "cafetería", que todas compartan
+    subcategoría es lo esperado; sólo desempata a favor de la variedad),
 acumulables hasta 1.0. Así evitamos "5 cafeterías de la misma cadena" en el Top-5
-sin descartar resultados: sólo se reordenan.
+sin descartar resultados ni contradecir la intención: sólo se reordenan.
 """
 
 from __future__ import annotations
@@ -18,8 +19,8 @@ from collections.abc import Sequence
 from app.domain.geo import haversine_m
 from app.domain.models import PlaceCandidate, ScoredPlace
 
-SAME_SUBCATEGORY_PENALTY = 0.6
-NEARBY_PENALTY = 0.6
+SAME_SUBCATEGORY_PENALTY = 0.1
+NEARBY_PENALTY = 0.5
 
 
 def redundancy(a: PlaceCandidate, b: PlaceCandidate, near_m: float) -> float:

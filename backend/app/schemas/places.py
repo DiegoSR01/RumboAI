@@ -6,13 +6,14 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from app.domain.models import PlaceCandidate
 from app.domain.taxonomy import tag_label_es
+from app.schemas.base import ApiModel
 
 
-class TagOut(BaseModel):
+class TagOut(ApiModel):
     tag: str
     label: str
 
@@ -21,7 +22,7 @@ class TagOut(BaseModel):
         return cls(tag=value, label=tag_label_es(value))
 
 
-class PlaceSummary(BaseModel):
+class PlaceSummary(ApiModel):
     id: UUID
     name: str
     category: str
@@ -56,7 +57,7 @@ class PlaceSummary(BaseModel):
         )
 
 
-class ReviewOut(BaseModel):
+class ReviewOut(ApiModel):
     rating: int | None
     text: str
     created_at: datetime

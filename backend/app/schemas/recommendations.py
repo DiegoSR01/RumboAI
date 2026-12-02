@@ -6,10 +6,11 @@ import re
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.core.config import ScoringWeights
 from app.domain.taxonomy import Budget, Category
+from app.schemas.base import ApiModel
 from app.schemas.places import PlaceSummary, TagOut
 
 _TAG_RE = re.compile(r"^[a-z_]+:[a-z0-9_]+$")
@@ -17,7 +18,7 @@ _TAG_RE = re.compile(r"^[a-z_]+:[a-z0-9_]+$")
 ExplanationSource = Literal["llm", "cache", "template"]
 
 
-class Location(BaseModel):
+class Location(ApiModel):
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
 
@@ -52,7 +53,7 @@ class RecommendationRequest(Location):
         return self
 
 
-class ScoreOut(BaseModel):
+class ScoreOut(ApiModel):
     total: float
     semantic: float | None
     proximity: float
@@ -61,13 +62,13 @@ class ScoreOut(BaseModel):
     penalty: float
 
 
-class ExplanationOut(BaseModel):
+class ExplanationOut(ApiModel):
     text: str
     source: ExplanationSource
     model: str | None = None
 
 
-class RecommendationItem(BaseModel):
+class RecommendationItem(ApiModel):
     rank: int
     place: PlaceSummary
     distance_m: float
@@ -77,7 +78,7 @@ class RecommendationItem(BaseModel):
     explanation: ExplanationOut | None = None
 
 
-class RecommendationMeta(BaseModel):
+class RecommendationMeta(ApiModel):
     mode: Literal["radius", "city"]
     radius_m: int | None
     candidates: int
@@ -87,7 +88,7 @@ class RecommendationMeta(BaseModel):
     timings_ms: dict[str, float]
 
 
-class RecommendationResponse(BaseModel):
+class RecommendationResponse(ApiModel):
     results: list[RecommendationItem]
     meta: RecommendationMeta
 
@@ -97,11 +98,11 @@ class ExplanationRequest(Location):
     query: str | None = Field(None, max_length=500)
 
 
-class ExplanationItem(BaseModel):
+class ExplanationItem(ApiModel):
     place_id: UUID
     explanation: ExplanationOut
 
 
-class ExplanationResponse(BaseModel):
+class ExplanationResponse(ApiModel):
     items: list[ExplanationItem]
     timings_ms: dict[str, float]

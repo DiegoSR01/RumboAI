@@ -29,7 +29,11 @@ class PlaceRecord:
         return str(value) if value else None
 
     def with_description(self, description: str | None) -> PlaceRecord:
-        return replace(self, description=description) if description else self
+        """Añade texto enciclopédico conservando la descripción propia de OSM si existe."""
+        if not description or description == self.description:
+            return self
+        merged = f"{self.description}\n{description}" if self.description else description
+        return replace(self, description=merged)
 
 
 @dataclass(frozen=True, slots=True)

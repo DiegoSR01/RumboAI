@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi import APIRouter
-from pydantic import BaseModel
 
 from app.domain.taxonomy import (
     AMBIENCE_LABELS_ES,
@@ -14,16 +13,17 @@ from app.domain.taxonomy import (
     INTEREST_LABELS_ES,
     Budget,
 )
+from app.schemas.base import ApiModel
 
 router = APIRouter(prefix="/v1/catalog", tags=["catalog"])
 
 
-class Option(BaseModel):
+class Option(ApiModel):
     value: str
     label: str
 
 
-class Catalog(BaseModel):
+class Catalog(ApiModel):
     categories: list[Option]
     cuisines: list[Option]
     interests: list[Option]

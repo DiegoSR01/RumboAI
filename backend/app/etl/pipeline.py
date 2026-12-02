@@ -35,7 +35,7 @@ class IngestStats:
     fetched: int = 0
     normalized: int = 0
     after_batch_dedup: int = 0
-    enriched: int = 0
+    with_description: int = 0
     skipped_existing_duplicates: int = 0
     inserted: int = 0
     updated: int = 0
@@ -127,7 +127,7 @@ async def run_ingest(
     stats.after_batch_dedup = len(records)
 
     records = await enrich(records, fetch_descriptions)
-    stats.enriched = sum(1 for r in records if r.description)
+    stats.with_description = sum(1 for r in records if r.description)
 
     records, stats.skipped_existing_duplicates = await drop_existing_duplicates(repo, records)
 

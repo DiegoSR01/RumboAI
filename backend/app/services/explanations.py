@@ -53,7 +53,7 @@ def place_facts(sp: ScoredPlace, ref: str) -> dict[str, Any]:
     optional = {
         "direccion": p.address,
         "horario_osm": md.get("opening_hours"),
-        "descripcion": (p.description or md.get("description") or "")[:MAX_DESCRIPTION_CHARS],
+        "descripcion": (p.description or "")[:MAX_DESCRIPTION_CHARS],
         "valoracion": f"{p.avg_rating:.1f}/5 ({p.rating_count} reseñas)"
         if p.rating_count
         else None,

@@ -66,8 +66,6 @@ def build_document(
     ]
     if description:
         parts.append(description.strip())
-    if metadata.get("description") and metadata["description"] != description:
-        parts.append(str(metadata["description"]).strip())
     if reviews:
         joined = " | ".join(r.strip() for r in reviews[:MAX_REVIEWS_IN_DOCUMENT] if r.strip())
         if joined:

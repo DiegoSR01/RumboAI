@@ -83,6 +83,7 @@ def normalize_element(el: Mapping[str, Any]) -> PlaceRecord | None:
         subcategory=_subcategory(category, tags, cuisines),
         brand=tags.get("brand") or None,
         address=_address(tags),
+        description=(tags.get("description") or "").strip() or None,
         tags=tuple(sorted(_derive_tags(category, tags, cuisines))),
         metadata=_metadata(tags, cuisines),
     )
@@ -177,7 +178,7 @@ def _metadata(tags: Mapping[str, str], cuisines: list[str]) -> dict[str, Any]:
     diets = {d: tags[f"diet:{d}"] for d in _DIETS if tags.get(f"diet:{d}")}
     if diets:
         md["diet"] = diets
-    for key in ("wikidata", "wikipedia", "description"):
+    for key in ("wikidata", "wikipedia"):
         if tags.get(key):
             md[key] = tags[key]
     return md

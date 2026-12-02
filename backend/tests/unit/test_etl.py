@@ -169,3 +169,15 @@ class TestHashingEmbedder:
     def test_accent_insensitive_and_deterministic(self) -> None:
         e = HashingEmbedder(64)
         assert np.allclose(e.embed_query("Café"), e.embed_query("cafe"))
+
+
+def test_osm_description_is_kept_and_merged_with_wikipedia() -> None:
+    rec = normalize_element(
+        {"type": "node", "id": 1, "lat": 0, "lon": 0,
+         "tags": {"name": "M", "tourism": "museum", "description": "Museo local."}}
+    )  # fmt: skip
+    assert rec is not None and rec.description == "Museo local."
+    assert "description" not in rec.metadata
+    merged = rec.with_description("Fundado en 1900.")
+    assert merged.description == "Museo local.\nFundado en 1900."
+    assert merged.with_description(None) is merged

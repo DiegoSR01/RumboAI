@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.domain.taxonomy import (
     AMENITY_LABELS_ES,
@@ -16,6 +16,7 @@ from app.domain.taxonomy import (
     Budget,
     Category,
 )
+from app.schemas.base import ApiModel
 from app.schemas.places import PlaceSummary
 
 
@@ -26,7 +27,7 @@ def _restrict(values: list[str], allowed: dict[str, str], field: str) -> list[st
     return sorted(set(values))
 
 
-class Preferences(BaseModel):
+class Preferences(ApiModel):
     """Gustos explícitos del onboarding (RF-02)."""
 
     categories: list[Category] = Field(default_factory=list)
@@ -60,7 +61,7 @@ class Preferences(BaseModel):
         return _restrict(v, AMENITY_LABELS_ES, "amenities")
 
 
-class ProfileOut(BaseModel):
+class ProfileOut(ApiModel):
     user_id: UUID
     preferences: Preferences
     onboarded: bool
@@ -70,7 +71,7 @@ class ProfileOut(BaseModel):
 InteractionType = Literal["view", "save", "visit", "dismiss", "review"]
 
 
-class InteractionIn(BaseModel):
+class InteractionIn(ApiModel):
     place_id: UUID
     type: InteractionType
     rating: int | None = Field(None, ge=1, le=5)
@@ -85,7 +86,7 @@ class InteractionIn(BaseModel):
         return self
 
 
-class InteractionOut(BaseModel):
+class InteractionOut(ApiModel):
     id: UUID
     place_id: UUID
     type: InteractionType
@@ -95,7 +96,7 @@ class InteractionOut(BaseModel):
     profile_updated: bool = False
 
 
-class CollectionIn(BaseModel):
+class CollectionIn(ApiModel):
     name: str = Field(min_length=1, max_length=80)
 
     @field_validator("name")
@@ -107,12 +108,12 @@ class CollectionIn(BaseModel):
         return v
 
 
-class CollectionOut(BaseModel):
+class CollectionOut(ApiModel):
     id: UUID
     name: str
     created_at: datetime
     places: list[PlaceSummary]
 
 
-class CollectionItemIn(BaseModel):
+class CollectionItemIn(ApiModel):
     place_id: UUID

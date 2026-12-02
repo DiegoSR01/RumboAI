@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     max_radius_m: int = 25_000
     proximity_half_life_m: float = 1_500.0
     candidate_pool_size: int = 200
-    mmr_lambda: float = 0.7
+    mmr_lambda: float = 0.8
     mmr_window: int = 3
     mmr_near_distance_m: float = 100.0
     query_profile_blend: float = 0.7  # peso de la intención frente al perfil
