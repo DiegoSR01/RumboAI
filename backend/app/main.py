@@ -17,6 +17,8 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.db.migrate import migrate
 from app.db.pool import create_pool
+from app.llm.client import build_llm
+from app.observability.telemetry import build_telemetry
 from app.services.embeddings import get_embedder
 
 log = logging.getLogger(__name__)
@@ -38,11 +40,19 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         )
         await pool.open()
         embedder = get_embedder(settings)  # carga el modelo una vez al arrancar
-        app.state.container = build_container(settings, pool, embedder)
-        log.info("api ready", extra={"embedding_model": embedder.model_name})
+        llm = build_llm(settings)
+        app.state.container = build_container(
+            settings, pool, embedder, llm=llm, telemetry=build_telemetry(settings)
+        )
+        log.info(
+            "api ready",
+            extra={"embedding_model": embedder.model_name, "llm": llm.model if llm else None},
+        )
         try:
             yield
         finally:
+            if llm is not None:
+                await llm.aclose()
             await pool.close()
 
     app = FastAPI(

@@ -31,6 +31,7 @@ class ProfileContext:
     wanted_tags: frozenset[str]
     budget_level: int | None
     radius_m: int | None
+    summary: str | None = None  # gustos en lenguaje natural (contexto del prompt RAG)
 
 
 ANONYMOUS = ProfileContext(vector=None, wanted_tags=frozenset(), budget_level=None, radius_m=None)
@@ -102,6 +103,7 @@ class ProfileService:
             wanted_tags=preference_tags(prefs),
             budget_level=BUDGET_LEVEL[prefs.budget] if prefs.budget else None,
             radius_m=prefs.radius_m if row.preferences else None,
+            summary=preference_text(prefs),
         )
 
     def recompute_only(

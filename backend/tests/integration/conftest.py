@@ -19,7 +19,7 @@ from tests.conftest import TEST_DATABASE_URL, TEST_JWT_SECRET, make_token
 ORIGIN = {"lat": CENTER[0], "lon": CENTER[1]}
 
 
-def test_settings(**overrides: object) -> Settings:
+def make_settings(**overrides: object) -> Settings:
     base: dict[str, object] = {
         "environment": "test",
         "database_url": TEST_DATABASE_URL or "",
@@ -40,7 +40,7 @@ async def seeded(clean_db: DbPool, embedder: HashingEmbedder) -> DbPool:
 
 @pytest_asyncio.fixture
 async def container(seeded: DbPool, embedder: HashingEmbedder) -> Container:
-    return build_container(test_settings(), seeded, embedder)
+    return build_container(make_settings(), seeded, embedder)
 
 
 @pytest_asyncio.fixture

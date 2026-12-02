@@ -26,6 +26,6 @@ async def ready(container: ContainerDep) -> JSONResponse:
             "status": "ok",
             "places": places,
             "embedding_model": container.embedder.model_name,
-            "llm": container.settings.llm_provider if container.explainer else "disabled",
+            "llm": container.llm.model if container.llm else "templates-only",
         }
     )

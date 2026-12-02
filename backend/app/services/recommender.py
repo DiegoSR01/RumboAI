@@ -21,12 +21,16 @@ from app.domain.opening_hours import is_open
 from app.domain.scoring import ScoringParams, score_candidates
 from app.domain.taxonomy import BUDGET_LEVEL
 from app.domain.vectors import Vector, blend
+from app.observability.telemetry import LogTelemetry, Telemetry
 from app.observability.timing import Timings
 from app.repositories.interactions import InteractionsRepository
 from app.repositories.places import CandidateQuery, PlacesRepository
 from app.schemas.places import PlaceSummary, TagOut
 from app.schemas.recommendations import (
+    ExplanationItem,
     ExplanationOut,
+    ExplanationRequest,
+    ExplanationResponse,
     RecommendationItem,
     RecommendationMeta,
     RecommendationRequest,
@@ -52,6 +56,7 @@ class RecommenderService:
         embedder: Embedder,
         settings: Settings,
         explainer: Explainer | None = None,
+        telemetry: Telemetry | None = None,
     ) -> None:
         self._places = places
         self._interactions = interactions
@@ -59,6 +64,7 @@ class RecommenderService:
         self._embedder = embedder
         self._settings = settings
         self._explainer = explainer
+        self._telemetry = telemetry or LogTelemetry()
         self._tz = ZoneInfo(settings.default_timezone)
 
     async def recommend(
@@ -114,20 +120,52 @@ class RecommenderService:
                     ranked[: s.explain_top_k], query, profile
                 )
 
+        meta = RecommendationMeta(
+            mode="city" if radius is None else "radius",
+            radius_m=radius,
+            candidates=len(candidates),
+            personalized=profile.vector is not None or bool(profile.wanted_tags),
+            query=query,
+            weights=weights,
+            timings_ms=timings.as_dict(),
+        )
+        self._telemetry.search(
+            timings_ms=meta.timings_ms,
+            metadata={"mode": meta.mode, "candidates": meta.candidates, "results": len(ranked),
+                      "personalized": meta.personalized, "has_query": query is not None},
+        )  # fmt: skip
         return RecommendationResponse(
             results=[
                 to_item(i + 1, sp, open_flags.get(sp.place.id), explanations.get(sp.place.id))
                 for i, sp in enumerate(ranked)
             ],
-            meta=RecommendationMeta(
-                mode="city" if radius is None else "radius",
-                radius_m=radius,
-                candidates=len(candidates),
-                personalized=profile.vector is not None or bool(profile.wanted_tags),
-                query=query,
-                weights=weights,
-                timings_ms=timings.as_dict(),
-            ),
+            meta=meta,
+        )
+
+    async def explain_places(
+        self, req: ExplanationRequest, user_id: UUID | None
+    ) -> ExplanationResponse:
+        """Explicaciones bajo demanda para lugares ya mostrados (ADR-005: fuera de la ruta crítica)."""
+        timings = Timings()
+        query = sanitize_user_text(req.query, self._settings.max_query_chars)
+        profile = await self._profiles.context(user_id)
+        with timings.track("candidates"):
+            candidates = await self._places.get_many(req.place_ids, (req.lat, req.lon))
+        ctx = UserContext(wanted_tags=profile.wanted_tags, budget_level=profile.budget_level)
+        scored = score_candidates(candidates, ctx, self._params(self._settings.weights))
+        by_id = {sp.place.id: sp for sp in scored}
+        ordered = [by_id[pid] for pid in req.place_ids if pid in by_id]
+        explanations: dict[UUID, ExplanationOut] = {}
+        if self._explainer and ordered:
+            with timings.track("explanations"):
+                explanations = await self._explainer.explain(ordered, query, profile)
+        return ExplanationResponse(
+            items=[
+                ExplanationItem(place_id=pid, explanation=explanations[pid])
+                for pid in req.place_ids
+                if pid in explanations
+            ],
+            timings_ms=timings.as_dict(),
         )
 
     # ------------------------------------------------------------------
@@ -146,18 +184,20 @@ class RecommenderService:
             budget_level=BUDGET_LEVEL[req.budget] if req.budget else profile.budget_level,
             dismissed_place_ids=dismissed,
         )
-        params = ScoringParams(
-            weights=weights,
-            proximity_half_life_m=s.proximity_half_life_m,
-            dismiss_penalty=s.dismiss_penalty,
-        )
-        scored = score_candidates(candidates, ctx, params)
+        scored = score_candidates(candidates, ctx, self._params(weights))
         return diversify(
             scored,
             lam=s.mmr_lambda,
             window=s.mmr_window,
             near_m=s.mmr_near_distance_m,
             limit=req.limit,
+        )
+
+    def _params(self, weights: ScoringWeights) -> ScoringParams:
+        return ScoringParams(
+            weights=weights,
+            proximity_half_life_m=self._settings.proximity_half_life_m,
+            dismiss_penalty=self._settings.dismiss_penalty,
         )
 
     async def _query_vector(self, query: str | None, profile_vec: Vector | None) -> Vector | None:
