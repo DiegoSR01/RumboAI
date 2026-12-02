@@ -41,7 +41,7 @@ def migrate(database_url: str) -> list[str]:
             rows = conn.execute("SELECT version FROM schema_migrations").fetchall()
             for path in pending_files({r[0] for r in rows}):
                 with conn.transaction():
-                    conn.execute(path.read_text(encoding="utf-8"))  # type: ignore[call-overload]
+                    conn.execute(path.read_text(encoding="utf-8"))
                     conn.execute(
                         "INSERT INTO schema_migrations (version) VALUES (%s)", (path.stem,)
                     )
