@@ -5,7 +5,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto; -- gen_random_uuid() en PG < 13
 
 CREATE TABLE IF NOT EXISTS places (
     id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    osm_id         BIGINT UNIQUE,                 -- id OSM con signo: nodo > 0, way < 0 (ver etl.normalize)
+    osm_id         BIGINT UNIQUE,                 -- id OSM codificado id*10+tipo (ver etl.normalize)
     source         VARCHAR(30)  NOT NULL DEFAULT 'osm',
     name           VARCHAR(255) NOT NULL,
     category       VARCHAR(50)  NOT NULL,         -- restaurant | cafe | bar | museum | gallery | attraction | park

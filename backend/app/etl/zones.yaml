@@ -1,0 +1,18 @@
+# Zonas de ingesta (bbox: sur, oeste, norte, este). Añadir una zona = añadir una entrada.
+# Mantén cada bbox pequeño (< 0.1° por lado) para respetar los límites de Overpass.
+zones:
+  toluca_centro:
+    label: "Toluca · Centro"
+    bbox: [19.260, -99.700, 19.320, -99.620]
+  metepec:
+    label: "Metepec"
+    bbox: [19.230, -99.630, 19.280, -99.570]
+  cdmx_centro:
+    label: "CDMX · Centro Histórico"
+    bbox: [19.420, -99.160, 19.450, -99.120]
+  cdmx_roma_condesa:
+    label: "CDMX · Roma / Condesa"
+    bbox: [19.400, -99.185, 19.430, -99.150]
+  cdmx_coyoacan:
+    label: "CDMX · Coyoacán"
+    bbox: [19.335, -99.180, 19.360, -99.150]

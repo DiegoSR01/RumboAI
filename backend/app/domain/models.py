@@ -2,9 +2,34 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
+
+
+@dataclass(frozen=True, slots=True)
+class PlaceRecord:
+    """Lugar normalizado listo para persistir (salida del ETL)."""
+
+    osm_id: int
+    name: str
+    category: str
+    lat: float
+    lon: float
+    subcategory: str | None = None
+    brand: str | None = None
+    address: str | None = None
+    description: str | None = None
+    tags: tuple[str, ...] = ()
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def wikidata(self) -> str | None:
+        value = self.metadata.get("wikidata")
+        return str(value) if value else None
+
+    def with_description(self, description: str | None) -> PlaceRecord:
+        return replace(self, description=description) if description else self
 
 
 @dataclass(frozen=True, slots=True)

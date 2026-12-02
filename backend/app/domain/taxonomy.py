@@ -109,7 +109,7 @@ AMBIENCE_LABELS_ES: Final[dict[str, str]] = {
 # Semántica de agregación por grupo de etiquetas para S_afinidad:
 #  - ANY_OF: basta con que coincida una (quiero "café o museo").
 #  - ALL_OF: se mide la fracción cubierta (necesito "vegano Y wifi").
-ANY_OF_GROUPS: Final[frozenset[str]] = frozenset({"category", "cuisine"})
+ANY_OF_GROUPS: Final[frozenset[str]] = frozenset({"category", "cuisine", "interest"})
 ALL_OF_GROUPS: Final[frozenset[str]] = frozenset({"diet", "amenity"})
 
 _GROUP_LABELS: Final[dict[str, dict[str, str]]] = {
@@ -117,6 +117,7 @@ _GROUP_LABELS: Final[dict[str, dict[str, str]]] = {
     "cuisine": CUISINE_LABELS_ES,
     "diet": DIET_LABELS_ES,
     "amenity": AMENITY_LABELS_ES,
+    "interest": INTEREST_LABELS_ES,
 }
 
 
