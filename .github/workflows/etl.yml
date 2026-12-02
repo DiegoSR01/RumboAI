@@ -1,0 +1,72 @@
+name: ETL semanal
+
+# RF-09: actualiza POIs de las zonas configuradas y vectoriza sólo lo nuevo o modificado.
+on:
+  schedule:
+    - cron: "17 7 * * 1" # lunes 07:17 UTC (01:17 en CDMX)
+  workflow_dispatch:
+    inputs:
+      zone:
+        description: "Clave de zones.yaml (vacío = todas)"
+        required: false
+        default: ""
+
+concurrency:
+  group: etl
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      RUMBO_DATABASE_URL: ${{ secrets.RUMBO_DATABASE_URL }}
+      RUMBO_EMBEDDING_PROVIDER: sentence-transformers
+      HF_HOME: /home/runner/.cache/huggingface
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar secreto
+        run: |
+          if [ -z "$RUMBO_DATABASE_URL" ]; then
+            echo "::error::Configura el secreto RUMBO_DATABASE_URL (Neon / Supabase)."; exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Caché del modelo de embeddings
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-multilingual-e5-small
+
+      - name: Dependencias (torch CPU)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install ".[ml]"
+
+      - name: Ingesta
+        run: |
+          if [ -n "${{ inputs.zone }}" ]; then
+            python -m app.etl ingest --zone "${{ inputs.zone }}" | tee etl-report.json
+          else
+            python -m app.etl ingest --all | tee etl-report.json
+          fi
+
+      - name: Re-vectorizar reseñas nuevas
+        run: python -m app.etl reembed
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: etl-report
+          path: backend/etl-report.json

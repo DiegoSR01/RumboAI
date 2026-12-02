@@ -1,0 +1,57 @@
+# Entorno local completo:  docker compose up --build
+#   web  → http://localhost:3000
+#   api  → http://localhost:8000/docs
+#   db   → postgresql://rumbo:rumbo@localhost:5432/rumbo
+# Carga datos de demostración:  docker compose exec api python -m app.etl seed-demo
+# LLM local opcional:          docker compose --profile ollama up
+services:
+  db:
+    build: ./db
+    environment:
+      POSTGRES_USER: rumbo
+      POSTGRES_PASSWORD: rumbo
+      POSTGRES_DB: rumbo
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rumbo -d rumbo"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+      args:
+        WITH_ML: ${WITH_ML:-true}
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      RUMBO_DATABASE_URL: postgresql://rumbo:rumbo@db:5432/rumbo
+      RUMBO_CORS_ORIGINS: '["http://localhost:3000"]'
+      RUMBO_EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-sentence-transformers}
+      RUMBO_OLLAMA_BASE_URL: http://ollama:11434
+      PORT: 8000
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    ports: ["11434:11434"]
+    volumes: [ollama:/root/.ollama]
+
+volumes:
+  pgdata:
+  ollama:
