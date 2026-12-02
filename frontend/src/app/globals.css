@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1d2430;
+  --color-muted: #5f6b7a;
+  --color-sand: #f6f3ee;
+  --color-card: #ffffff;
+  --color-line: #e6e0d6;
+  --color-accent: #d9603b;
+  --color-accent-soft: #fbe9e2;
+  --color-teal: #1f7a6d;
+  --color-teal-soft: #e3f2ef;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-card: 1rem;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-sand);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Marcadores del mapa (Leaflet divIcon) */
+.rumbo-marker {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px 9999px 9999px 0;
+  transform: rotate(-45deg);
+  background: var(--color-card);
+  border: 2px solid var(--color-ink);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  transition: transform 150ms ease, background 150ms ease;
+}
+.rumbo-marker > span {
+  transform: rotate(45deg);
+  font-size: 13px;
+  font-weight: 700;
+}
+.rumbo-marker.is-active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: white;
+  transform: rotate(-45deg) scale(1.2);
+}
+.rumbo-user {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--color-teal);
+  border: 3px solid white;
+  box-shadow: 0 0 0 6px rgb(31 122 109 / 0.25);
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+}
