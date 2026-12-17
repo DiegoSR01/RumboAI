@@ -181,3 +181,47 @@ def test_osm_description_is_kept_and_merged_with_wikipedia() -> None:
     merged = rec.with_description("Fundado en 1900.")
     assert merged.description == "Museo local.\nFundado en 1900."
     assert merged.with_description(None) is merged
+
+
+async def test_overpass_fails_over_when_mirror_returns_non_json() -> None:
+    from app.etl.sources.overpass import fetch_elements
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "bad.test":
+            return httpx.Response(200, text="<html>rate limited</html>")
+        return httpx.Response(200, json={"elements": [{"id": 1}]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        out = await fetch_elements(
+            client, BBox(0, 0, 1, 1), ["https://bad.test/api", "https://ok.test/api"]
+        )
+    assert out == [{"id": 1}]
+
+
+def test_cli_continues_after_failed_zone(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import app.etl.__main__ as cli
+
+    async def fake_with_repo(fn):  # type: ignore[no-untyped-def]
+        return await fn(None, None)
+
+    calls: list[str] = []
+
+    async def fake_fetch(client, bbox):  # type: ignore[no-untyped-def]
+        calls.append(str(bbox))
+        if len(calls) == 1:
+            raise RuntimeError("Overpass caído")
+        return []
+
+    async def fake_ingest(**_):  # type: ignore[no-untyped-def]
+        from app.etl.pipeline import IngestStats
+
+        return IngestStats()
+
+    monkeypatch.setattr(cli, "_with_repo", fake_with_repo)
+    monkeypatch.setattr(cli, "fetch_elements", fake_fetch)
+    monkeypatch.setattr(cli, "run_ingest", fake_ingest)
+    code = cli.main(["ingest", "--zone", "toluca_centro", "--zone", "metepec", "--no-wikidata"])
+    assert code == 1 and len(calls) == 2
+    assert '"error": "Overpass caído"' in capsys.readouterr().out

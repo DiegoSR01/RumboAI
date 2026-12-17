@@ -76,14 +76,20 @@ async def _ingest(args: argparse.Namespace) -> list[dict[str, Any]]:
         async with make_client() as client:
             describe = None if args.no_wikidata else partial(fetch_descriptions, client)
             for key in keys:
-                if args.from_file:
-                    elements = json.loads(args.from_file.read_text(encoding="utf-8"))["elements"]
-                else:
-                    elements = await fetch_elements(client, zones[key].bbox)
-                stats = await run_ingest(
-                    elements=elements, repo=repo, embedder=embedder, fetch_descriptions=describe
-                )
-                results.append({"zone": key, **stats.as_dict()})
+                # Una zona caída (Overpass saturado) no debe impedir ingerir las demás.
+                try:
+                    if args.from_file:
+                        raw = args.from_file.read_text(encoding="utf-8")
+                        elements = json.loads(raw)["elements"]
+                    else:
+                        elements = await fetch_elements(client, zones[key].bbox)
+                    stats = await run_ingest(
+                        elements=elements, repo=repo, embedder=embedder, fetch_descriptions=describe
+                    )
+                    results.append({"zone": key, **stats.as_dict()})
+                except RuntimeError as exc:
+                    log.error("zone failed", extra={"zone": key, "error": str(exc)})
+                    results.append({"zone": key, "error": str(exc)})
         return results
 
     result: list[dict[str, Any]] = await _with_repo(job)
@@ -121,7 +127,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
     result = asyncio.run(runners[args.command]())
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0
+    failed = isinstance(result, list) and any("error" in r for r in result)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

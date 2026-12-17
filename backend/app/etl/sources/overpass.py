@@ -57,7 +57,7 @@ async def fetch_elements(
             elements: list[dict[str, Any]] = resp.json().get("elements", [])
             log.info("overpass fetched", extra={"endpoint": endpoint, "elements": len(elements)})
             return elements
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, ValueError) as exc:  # ValueError: espejo devolvió HTML/no-JSON
             last_error = exc
             log.warning("overpass endpoint failed", extra={"endpoint": endpoint, "error": str(exc)})
     raise RuntimeError(f"Todos los endpoints de Overpass fallaron: {last_error}")

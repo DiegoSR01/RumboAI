@@ -62,7 +62,9 @@ jobs:
           fi
 
       - name: Ingesta
+        shell: bash
         run: |
+          set -o pipefail
           if [ -n "${{ inputs.zone }}" ]; then
             python -m app.etl ingest --zone "${{ inputs.zone }}" | tee etl-report.json
           else
