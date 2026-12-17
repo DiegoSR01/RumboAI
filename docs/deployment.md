@@ -15,6 +15,23 @@ El navegador llama a `/api/*` en el mismo origen y Next.js lo reenvía a la API 
 (`API_PROXY_TARGET`). Los datos de usuarios son efímeros (se pierden al reiniciar el Space)
 y no hay login: es una demo. Para producción usa la arquitectura de abajo.
 
+## Opción gratuita sin tarjeta · Neon + Render + Vercel
+
+1. **Neon** → proyecto nuevo (PostgreSQL 16). Copia la cadena de conexión.
+2. **Render** → New → Blueprint → este repo ([`render.yaml`](../render.yaml)); pega la cadena
+   en `RUMBO_DATABASE_URL`. El plan gratuito (512 MB) usa el embedder determinista
+   (`hashing`) y la API se duerme tras 15 min sin tráfico (~1 min en despertar).
+3. **GitHub** → Settings → Secrets and variables → Actions:
+   secreto `RUMBO_DATABASE_URL` y variable `RUMBO_EMBEDDING_PROVIDER=hashing`
+   (los lugares deben vectorizarse con el mismo embedder que usa la API).
+   Ejecuta el workflow **ETL semanal** a mano para cargar los datos.
+4. **Vercel** → importa el repo con *Root Directory* `frontend` y
+   `NEXT_PUBLIC_API_URL=https://rumboai-api.onrender.com`.
+
+Para volver al modelo `multilingual-e5-small` basta con un host con ≥ 1 GB de RAM,
+`WITH_ML=true`, quitar la variable del repo y re-vectorizar (`python -m app.etl reembed`
+tras marcar `needs_reembed`).
+
 ## Arquitectura de producción
 
 | Componente | Servicio | Notas |

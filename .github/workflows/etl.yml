@@ -27,7 +27,8 @@ jobs:
         working-directory: backend
     env:
       RUMBO_DATABASE_URL: ${{ secrets.RUMBO_DATABASE_URL }}
-      RUMBO_EMBEDDING_PROVIDER: sentence-transformers
+      # Debe coincidir con el embedder de la API (variable del repositorio; por defecto e5).
+      RUMBO_EMBEDDING_PROVIDER: ${{ vars.RUMBO_EMBEDDING_PROVIDER || 'sentence-transformers' }}
       HF_HOME: /home/runner/.cache/huggingface
     steps:
       - uses: actions/checkout@v4
@@ -45,15 +46,20 @@ jobs:
           cache-dependency-path: backend/pyproject.toml
 
       - name: Caché del modelo de embeddings
+        if: env.RUMBO_EMBEDDING_PROVIDER == 'sentence-transformers'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: hf-multilingual-e5-small
 
-      - name: Dependencias (torch CPU)
+      - name: Dependencias
         run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install ".[ml]"
+          if [ "$RUMBO_EMBEDDING_PROVIDER" = "sentence-transformers" ]; then
+            pip install torch --index-url https://download.pytorch.org/whl/cpu
+            pip install ".[ml]"
+          else
+            pip install .
+          fi
 
       - name: Ingesta
         run: |

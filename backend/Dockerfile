@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1.7
 # API RumboAI. Compatible con Hugging Face Spaces (Docker, puerto 7860) y Render.
-#   docker build -t rumbo-api backend
-#   docker build --build-arg WITH_ML=false -t rumbo-api:lite backend   # sin torch (embedder hashing)
+#   docker build -t rumbo-api backend                               # ligera (embedder hashing, ~150 MB RAM)
+#   docker build --build-arg WITH_ML=true -t rumbo-api:ml backend   # multilingual-e5-small (torch CPU)
 
 ARG PYTHON_VERSION=3.12
 
 FROM python:${PYTHON_VERSION}-slim AS builder
-ARG WITH_ML=true
+ARG WITH_ML=false
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /build
 RUN python -m venv /opt/venv
@@ -22,7 +22,7 @@ RUN if [ "$WITH_ML" = "true" ]; then \
     fi
 
 FROM python:${PYTHON_VERSION}-slim AS runtime
-ARG WITH_ML=true
+ARG WITH_ML=false
 ARG PRELOAD_MODEL=intfloat/multilingual-e5-small
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
@@ -34,6 +34,9 @@ COPY --from=builder /opt/venv /opt/venv
 WORKDIR /home/app/api
 COPY --chown=app:app app ./app
 USER app
+# Sin torch el único embedder disponible es el determinista (las variables de entorno
+# reales siguen teniendo prioridad sobre este .env).
+RUN if [ "$WITH_ML" != "true" ]; then echo "RUMBO_EMBEDDING_PROVIDER=hashing" > .env; fi
 # Descarga el modelo en build para que el arranque en frío no dependa de la red.
 RUN if [ "$WITH_ML" = "true" ]; then \
       python -c "from sentence_transformers import SentenceTransformer as S; S('${PRELOAD_MODEL}')"; \

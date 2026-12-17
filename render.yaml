@@ -1,0 +1,30 @@
+# Blueprint de Render (plan gratuito): API de RumboAI.
+# Render → New → Blueprint → este repositorio. Pedirá los valores marcados con sync: false.
+services:
+  - type: web
+    name: rumboai-api
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: RUMBO_DATABASE_URL        # cadena de conexión de Neon (con ?sslmode=require)
+        sync: false
+      - key: RUMBO_GROQ_API_KEY        # opcional: explicaciones con LLM
+        sync: false
+      - key: RUMBO_ENVIRONMENT
+        value: production
+      - key: RUMBO_EMBEDDING_PROVIDER  # 512 MB no alcanzan para torch: embedder determinista
+        value: hashing
+      - key: RUMBO_LLM_PROVIDER
+        value: groq
+      - key: RUMBO_DB_POOL_MAX
+        value: "5"
+      - key: RUMBO_CORS_ORIGINS
+        value: '["http://localhost:3000"]'
+      - key: RUMBO_CORS_ORIGIN_REGEX   # producción y previews de Vercel
+        value: https://rumbo-?ai[a-z0-9-]*\.vercel\.app

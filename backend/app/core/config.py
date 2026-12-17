@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     environment: Literal["local", "test", "staging", "production"] = "local"
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:3000"]
+    # Orígenes dinámicos (p. ej. previews de Vercel): r"https://rumbo-ai.*\.vercel\.app"
+    cors_origin_regex: str | None = None
     default_timezone: str = "America/Mexico_City"
 
     # --- Base de datos ----------------------------------------------------
