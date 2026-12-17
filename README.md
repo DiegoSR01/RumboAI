@@ -10,6 +10,16 @@
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![Infra](https://img.shields.io/badge/infra-100%25%20free--tier-success)
 
+### 🌐 Demo en vivo: **[rumbo-ai-three.vercel.app](https://rumbo-ai-three.vercel.app)**
+
+3,135 lugares reales de OpenStreetMap en Toluca, Metepec y CDMX (Centro, Roma-Condesa,
+Coyoacán), actualizados cada semana por el ETL. Frontend en Vercel, API en Render
+([`/docs`](https://rumboai-api.onrender.com/docs)) y PostgreSQL + PostGIS + pgvector en Neon.
+
+> La API usa el plan gratuito de Render: tras 15 min sin tráfico se duerme y la primera
+> búsqueda puede tardar ~50 s. En la demo se usa el embedder ligero (el modelo e5 requiere
+> más de 512 MB de RAM); ver [despliegue](docs/deployment.md).
+
 ## ¿Qué lo hace distinto?
 
 | Buscador tradicional | RumboAI |
