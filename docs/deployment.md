@@ -1,5 +1,22 @@
 # Despliegue en capas gratuitas (RNF-02)
 
+## Opción rápida · Demo en un solo Space (sin cuentas externas)
+
+[`deploy/huggingface/`](../deploy/huggingface) empaqueta PostgreSQL + PostGIS + pgvector, la
+API y el frontend en un único contenedor para Hugging Face Spaces (CPU basic, gratis):
+
+1. Crea un Space **Docker → Blank** y sube sólo `deploy/huggingface/Dockerfile` y
+   `deploy/huggingface/README.md` (este último contiene la cabecera YAML del Space).
+2. El build clona este repositorio, ingiere OSM + Wikidata de las zonas de `zones.yaml`
+   (o datos de demostración si Overpass no responde) y precarga `multilingual-e5-small`.
+3. Opcional: secreto `RUMBO_GROQ_API_KEY` para explicaciones con LLM.
+
+El navegador llama a `/api/*` en el mismo origen y Next.js lo reenvía a la API interna
+(`API_PROXY_TARGET`). Los datos de usuarios son efímeros (se pierden al reiniciar el Space)
+y no hay login: es una demo. Para producción usa la arquitectura de abajo.
+
+## Arquitectura de producción
+
 | Componente | Servicio | Notas |
 | --- | --- | --- |
 | Base de datos | **Neon** o **Supabase** | PostgreSQL con `postgis` y `vector` |
