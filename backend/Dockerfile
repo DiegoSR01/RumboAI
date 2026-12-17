@@ -33,10 +33,11 @@ RUN useradd --create-home --uid 1000 app
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /home/app/api
 COPY --chown=app:app app ./app
-USER app
 # Sin torch el único embedder disponible es el determinista (las variables de entorno
 # reales siguen teniendo prioridad sobre este .env).
-RUN if [ "$WITH_ML" != "true" ]; then echo "RUMBO_EMBEDDING_PROVIDER=hashing" > .env; fi
+RUN if [ "$WITH_ML" != "true" ]; then echo "RUMBO_EMBEDDING_PROVIDER=hashing" > .env; fi \
+ && chown -R app:app /home/app/api
+USER app
 # Descarga el modelo en build para que el arranque en frío no dependa de la red.
 RUN if [ "$WITH_ML" = "true" ]; then \
       python -c "from sentence_transformers import SentenceTransformer as S; S('${PRELOAD_MODEL}')"; \
