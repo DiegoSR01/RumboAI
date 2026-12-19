@@ -139,11 +139,7 @@ class GeocodingService:
         search_fallback_url: str | None = OPEN_METEO_URL,
         reverse_fallback_url: str | None = NOMINATIM_URL,
     ) -> None:
-        # IPv4 explícito: en algunos hosts (p. ej. Render) la ruta IPv6 a Photon no conecta.
-        self._client = client or make_client(
-            timeout=httpx.Timeout(8.0, connect=5.0),
-            transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0", retries=1),  # noqa: S104 (origen IPv4, no escucha)
-        )
+        self._client = client or make_client(timeout=httpx.Timeout(8.0, connect=5.0))
         self._base = base_url.rstrip("/")
         self._search_fallback = search_fallback_url and search_fallback_url.rstrip("/")
         self._reverse_fallback = reverse_fallback_url and reverse_fallback_url.rstrip("/")

@@ -214,7 +214,19 @@ export default function ExplorePage() {
                 </div>
               )}
 
-              {notice && <p className="mt-3 rounded-xl bg-saffron-soft p-3 text-sm text-ink-soft">{notice}</p>}
+              {notice && !busy && (
+                <div className="mt-3 rounded-xl bg-saffron-soft p-3 text-sm text-ink-soft">
+                  <p>{notice}</p>
+                  <button
+                    type="button"
+                    onClick={() => void explore.run(destination, filters)}
+                    className="mt-2 flex items-center gap-1.5 font-semibold text-ink underline-offset-2 hover:underline"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden />
+                    Reintentar
+                  </button>
+                </div>
+              )}
 
               {error && (
                 <div className="mt-3 rounded-2xl bg-closed-soft p-4 text-sm text-closed" role="alert">

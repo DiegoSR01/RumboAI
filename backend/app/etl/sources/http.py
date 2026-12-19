@@ -15,7 +15,16 @@ RETRYABLE_STATUS = {429, 502, 503, 504}
 
 
 def make_client(**kwargs: Any) -> httpx.AsyncClient:
+    """Cliente con User-Agent propio y salida por IPv4.
+
+    Algunos hosts (p. ej. Render) anuncian IPv6 pero no lo enrutan: Overpass y Photon
+    fallaban con "All connection attempts failed" aunque respondían desde un navegador.
+    """
     kwargs.setdefault("timeout", httpx.Timeout(90.0, connect=10.0))
+    kwargs.setdefault(
+        "transport",
+        httpx.AsyncHTTPTransport(local_address="0.0.0.0", retries=1),  # noqa: S104 (origen, no escucha)
+    )
     headers = {"User-Agent": USER_AGENT, **kwargs.pop("headers", {})}
     return httpx.AsyncClient(headers=headers, follow_redirects=True, **kwargs)
 
