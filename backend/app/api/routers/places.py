@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 
@@ -12,6 +11,7 @@ from app.api.deps import ContainerDep
 from app.core.errors import NotFoundError
 from app.domain.opening_hours import is_open
 from app.schemas.places import PlaceDetail, PlaceSummary, ReviewOut
+from app.services.timezones import tz_for
 
 router = APIRouter(prefix="/v1/places", tags=["places"])
 
@@ -28,7 +28,7 @@ async def get_place(place_id: UUID, container: ContainerDep) -> PlaceDetail:
         description=row["description"], tags=row["tags"], metadata=row["metadata"],
         avg_rating=row["avg_rating"], rating_count=row["rating_count"],
     )  # fmt: skip
-    now = datetime.now(ZoneInfo(container.settings.default_timezone))
+    now = datetime.now(tz_for(row["lat"], row["lon"], container.settings.default_timezone))
     return PlaceDetail(
         **summary.model_dump(),
         open_now=is_open(summary.opening_hours, now),

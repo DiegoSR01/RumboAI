@@ -208,6 +208,187 @@
         }
       }
     },
+    "/v1/geo/search": {
+      "get": {
+        "tags": [
+          "geo"
+        ],
+        "summary": "Autocompletar destinos",
+        "operationId": "search_v1_geo_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90,
+                  "minimum": -90
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": -180
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GeoPlace"
+                  },
+                  "title": "Response Search V1 Geo Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/geo/reverse": {
+      "get": {
+        "tags": [
+          "geo"
+        ],
+        "summary": "Nombre de un punto del mapa",
+        "operationId": "reverse_v1_geo_reverse_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeoPlace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/areas/ensure": {
+      "post": {
+        "tags": [
+          "geo"
+        ],
+        "summary": "Explora una zona nueva del mundo si aún no tiene datos",
+        "description": "Idempotente: si la zona ya está cubierta responde al instante (`covered`). Si no, la ingiere en vivo desde OpenStreetMap (`explored`) en unos segundos.",
+        "operationId": "ensure_area_v1_areas_ensure_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnsureAreaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnsureAreaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/profile": {
       "get": {
         "tags": [
@@ -654,7 +835,9 @@
           "museum",
           "gallery",
           "attraction",
-          "park"
+          "park",
+          "entertainment",
+          "market"
         ],
         "title": "Category"
       },
@@ -719,6 +902,73 @@
           "places"
         ],
         "title": "CollectionOut"
+      },
+      "EnsureAreaRequest": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon"
+          },
+          "radius_m": {
+            "type": "integer",
+            "maximum": 25000.0,
+            "minimum": 100.0,
+            "title": "Radius M",
+            "default": 3000
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "EnsureAreaRequest"
+      },
+      "EnsureAreaResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "covered",
+              "explored",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "tiles": {
+            "type": "integer",
+            "title": "Tiles"
+          },
+          "explored_tiles": {
+            "type": "integer",
+            "title": "Explored Tiles"
+          },
+          "places_added": {
+            "type": "integer",
+            "title": "Places Added"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "tiles",
+          "explored_tiles",
+          "places_added",
+          "seconds"
+        ],
+        "title": "EnsureAreaResponse"
       },
       "ExplanationItem": {
         "properties": {
@@ -808,6 +1058,16 @@
               }
             ],
             "title": "Query"
+          },
+          "preferences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Preferences-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -841,6 +1101,57 @@
           "timings_ms"
         ],
         "title": "ExplanationResponse"
+      },
+      "GeoPlace": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "radius_m": {
+            "type": "integer",
+            "title": "Radius M",
+            "description": "Radio sugerido al usarlo como destino"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "lat",
+          "lon",
+          "kind",
+          "country",
+          "radius_m"
+        ],
+        "title": "GeoPlace"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1066,6 +1377,17 @@
             ],
             "title": "Opening Hours"
           },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
           "website": {
             "anyOf": [
               {
@@ -1141,6 +1463,7 @@
           "description",
           "tags",
           "opening_hours",
+          "image",
           "website",
           "phone",
           "avg_rating",
@@ -1225,6 +1548,17 @@
             ],
             "title": "Opening Hours"
           },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
           "website": {
             "anyOf": [
               {
@@ -1270,6 +1604,7 @@
           "description",
           "tags",
           "opening_hours",
+          "image",
           "website",
           "phone",
           "avg_rating",
@@ -1585,6 +1920,23 @@
             ],
             "title": "Query"
           },
+          "understood": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Understood",
+            "description": "Lo que se entendió de la consulta"
+          },
+          "open_now_applied": {
+            "type": "boolean",
+            "title": "Open Now Applied",
+            "default": false
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
           "weights": {
             "$ref": "#/components/schemas/ScoringWeights"
           },
@@ -1603,6 +1955,9 @@
           "candidates",
           "personalized",
           "query",
+          "understood",
+          "open_now_applied",
+          "timezone",
           "weights",
           "timings_ms"
         ],
@@ -1730,6 +2085,17 @@
               }
             ],
             "description": "Sobrescribe pesos de RN-01"
+          },
+          "preferences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Preferences-Input"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Gustos de un invitado (guardados en su navegador); se ignoran con sesión"
           }
         },
         "type": "object",

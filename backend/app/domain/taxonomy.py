@@ -23,6 +23,8 @@ class Category(StrEnum):
     GALLERY = "gallery"
     ATTRACTION = "attraction"
     PARK = "park"
+    ENTERTAINMENT = "entertainment"
+    MARKET = "market"
 
 
 class Budget(StrEnum):
@@ -40,8 +42,10 @@ CATEGORY_LABELS_ES: Final[dict[str, str]] = {
     Category.BAR: "bar",
     Category.MUSEUM: "museo",
     Category.GALLERY: "galería",
-    Category.ATTRACTION: "atracción turística",
-    Category.PARK: "parque",
+    Category.ATTRACTION: "atracción",
+    Category.PARK: "parque o naturaleza",
+    Category.ENTERTAINMENT: "teatro, cine o espectáculo",
+    Category.MARKET: "mercado",
 }
 
 CUISINE_LABELS_ES: Final[dict[str, str]] = {
@@ -68,6 +72,17 @@ CUISINE_LABELS_ES: Final[dict[str, str]] = {
     "chicken": "pollo",
     "sandwich": "sándwiches",
     "breakfast": "desayunos",
+    "french": "francesa",
+    "indian": "india",
+    "thai": "tailandesa",
+    "korean": "coreana",
+    "greek": "griega",
+    "peruvian": "peruana",
+    "asian": "asiática",
+    "ramen": "ramen",
+    "noodle": "fideos",
+    "kebab": "kebab",
+    "bakery": "panadería",
 }
 
 DIET_LABELS_ES: Final[dict[str, str]] = {

@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 
+from app.etl.normalize import OSM_SELECTORS as _SELECTORS
 from app.etl.sources.http import request_with_retry
 
 log = logging.getLogger(__name__)
@@ -16,14 +17,6 @@ log = logging.getLogger(__name__)
 DEFAULT_ENDPOINTS: tuple[str, ...] = (
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
-)
-
-# Filtros alineados con app.etl.normalize._CATEGORY_RULES
-_SELECTORS: tuple[str, ...] = (
-    '["amenity"~"^(restaurant|fast_food|food_court|cafe|bar|pub|biergarten|arts_centre)$"]',
-    '["tourism"~"^(museum|gallery|attraction|viewpoint)$"]',
-    '["historic"~"^(monument|castle|church|archaeological_site)$"]',
-    '["leisure"~"^(park|garden)$"]',
 )
 
 

@@ -21,6 +21,7 @@ from uuid import UUID
 from app.core.cache import TTLCache
 from app.core.config import Settings
 from app.domain.models import ScoredPlace
+from app.domain.opening_hours import closes_at, is_open
 from app.domain.taxonomy import CATEGORY_LABELS_ES, tag_label_es
 from app.llm.client import LLMClient, LLMError
 from app.llm.grounding import check_grounding, mentions_other_place
@@ -29,6 +30,7 @@ from app.observability.telemetry import Telemetry
 from app.repositories.explanations import CachedExplanation, ExplanationCacheRepository
 from app.schemas.recommendations import ExplanationOut
 from app.services.profile_service import ProfileContext
+from app.services.timezones import tz_for
 
 log = logging.getLogger(__name__)
 
@@ -71,22 +73,40 @@ def format_distance(meters: float) -> str:
     )
 
 
-def template_explanation(sp: ScoredPlace) -> str:
-    """Explicación de respaldo (RN-06): sólo hechos del motor, sin generación."""
+def _first_sentence(text: str | None, limit: int = 120) -> str | None:
+    if not text:
+        return None
+    sentence = text.strip().split("\n")[0].split(". ")[0].rstrip(".")
+    return sentence + "." if 15 <= len(sentence) <= limit else None
+
+
+def template_explanation(sp: ScoredPlace, now: datetime | None = None) -> str:
+    """Explicación de respaldo (RN-06): sólo hechos del motor y de la ficha, sin generación."""
     p = sp.place
     label = CATEGORY_LABELS_ES.get(p.category, p.category)
-    parts = [f"{label.capitalize()} a {format_distance(p.distance_m)} de ti."]
-    if sp.matched_tags:
-        parts.append(
-            "Coincide con lo que buscas: "
-            + ", ".join(tag_label_es(t) for t in sp.matched_tags[:4])
-            + "."
-        )
+    matched = [tag_label_es(t) for t in sp.matched_tags if not t.startswith("category:")]
+    others = sorted(
+        tag_label_es(t)
+        for t in p.tags
+        if not t.startswith("category:") and t not in sp.matched_tags
+    )
+
+    if matched:
+        lead = "Encaja con lo que buscas: " + ", ".join(matched[:4]) + "."
     else:
-        extras = sorted(tag_label_es(t) for t in p.tags if not t.startswith("category:"))[:3]
-        if extras:
-            parts.append("Destaca por: " + ", ".join(extras) + ".")
-    return " ".join(parts)
+        lead = _first_sentence(p.description) or (
+            "Destaca por: " + ", ".join(others[:3]) + "." if others else ""
+        )
+
+    facts = [f"{label.capitalize()} a {format_distance(p.distance_m)}"]
+    local_now = now or datetime.now(tz_for(p.lat, p.lon, "UTC"))
+    hours = p.metadata.get("opening_hours")
+    if is_open(hours, local_now):
+        closing = closes_at(hours, local_now)
+        facts.append(f"abierto hasta las {closing}" if closing else "abierto ahora")
+    if p.rating_count:
+        facts.append(f"{p.avg_rating:.1f}★ de {p.rating_count} reseña(s)")
+    return " ".join(x for x in (lead, ", ".join(facts) + ".") if x)
 
 
 # --------------------------------------------------------------------------- servicio

@@ -9,7 +9,7 @@ from app.etl.demo import demo_elements
 from app.etl.describe import build_document, content_hash, synthetic_summary
 from app.etl.normalize import classify, encode_osm_id, normalize_element, normalize_elements
 from app.etl.sources.overpass import BBox, build_query
-from app.etl.sources.wikidata import fetch_descriptions
+from app.etl.sources.wikidata import fetch_enrichment
 from app.etl.zones import load_zones
 from app.services.embeddings import HashingEmbedder
 
@@ -126,6 +126,9 @@ class TestWikidata:
                             "Q1": {
                                 "sitelinks": {"eswiki": {"title": "Museo Uno"}},
                                 "descriptions": {},
+                                "claims": {
+                                    "P18": [{"mainsnak": {"datavalue": {"value": "Museo uno.jpg"}}}]
+                                },
                             },
                             "Q2": {"sitelinks": {}, "descriptions": {"es": {"value": "monumento"}}},
                             "Q3": {"missing": ""},
@@ -136,14 +139,20 @@ class TestWikidata:
             return httpx.Response(200, json={"extract": "Museo fundado en 1900."})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            out = await fetch_descriptions(client, ["Q1", "Q2", "Q3", "bad"])
-        assert out == {"Q1": "Museo fundado en 1900.", "Q2": "monumento"}
+            out = await fetch_enrichment(client, ["Q1", "Q2", "Q3", "bad"])
+        assert out["Q1"].description == "Museo fundado en 1900."
+        assert (
+            out["Q1"].image
+            == "https://commons.wikimedia.org/wiki/Special:FilePath/Museo_uno.jpg?width=800"
+        )
+        assert out["Q2"].description == "monumento" and out["Q2"].image is None
+        assert set(out) == {"Q1", "Q2"}
 
     async def test_api_failure_does_not_raise(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("app.etl.sources.http.asyncio.sleep", _no_sleep)
         transport = httpx.MockTransport(lambda r: httpx.Response(503))
         async with httpx.AsyncClient(transport=transport) as client:
-            assert await fetch_descriptions(client, ["Q1"]) == {}
+            assert await fetch_enrichment(client, ["Q1"]) == {}
 
 
 async def _no_sleep(_: float) -> None:
@@ -203,8 +212,12 @@ def test_cli_continues_after_failed_zone(
 ) -> None:
     import app.etl.__main__ as cli
 
+    class FakeCoverage:
+        async def mark(self, keys, places):  # type: ignore[no-untyped-def]
+            return None
+
     async def fake_with_repo(fn):  # type: ignore[no-untyped-def]
-        return await fn(None, None)
+        return await fn(cli.EtlContext(None, FakeCoverage(), None))  # type: ignore[arg-type]
 
     calls: list[str] = []
 

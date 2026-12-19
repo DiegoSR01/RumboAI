@@ -17,18 +17,32 @@ _YES = {"yes", "only", "limited", "designated"}
 # (clave OSM, valor OSM) → categoría
 _CATEGORY_RULES: tuple[tuple[str, frozenset[str], Category], ...] = (
     ("amenity", frozenset({"restaurant", "fast_food", "food_court"}), Category.RESTAURANT),
-    ("amenity", frozenset({"cafe"}), Category.CAFE),
-    ("amenity", frozenset({"bar", "pub", "biergarten"}), Category.BAR),
+    ("amenity", frozenset({"cafe", "ice_cream"}), Category.CAFE),
+    ("amenity", frozenset({"bar", "pub", "biergarten", "nightclub"}), Category.BAR),
     ("tourism", frozenset({"museum"}), Category.MUSEUM),
     ("tourism", frozenset({"gallery"}), Category.GALLERY),
     ("amenity", frozenset({"arts_centre"}), Category.GALLERY),
-    ("tourism", frozenset({"attraction", "viewpoint"}), Category.ATTRACTION),
+    ("amenity", frozenset({"theatre", "cinema"}), Category.ENTERTAINMENT),
+    ("amenity", frozenset({"marketplace"}), Category.MARKET),
     (
-        "historic",
-        frozenset({"monument", "castle", "church", "archaeological_site"}),
+        "tourism",
+        frozenset({"attraction", "viewpoint", "zoo", "aquarium", "theme_park"}),
         Category.ATTRACTION,
     ),
-    ("leisure", frozenset({"park", "garden"}), Category.PARK),
+    (
+        "historic",
+        frozenset({"monument", "castle", "church", "archaeological_site", "ruins"}),
+        Category.ATTRACTION,
+    ),
+    ("leisure", frozenset({"park", "garden", "nature_reserve"}), Category.PARK),
+    ("natural", frozenset({"beach"}), Category.PARK),
+)
+
+# Selectores Overpass derivados de las mismas reglas (una sola fuente de verdad).
+OSM_SELECTORS: tuple[str, ...] = tuple(
+    f'["{key}"~"^({"|".join(sorted(values))})$"]'
+    for key in dict.fromkeys(k for k, _, _ in _CATEGORY_RULES)
+    for values in [frozenset().union(*(v for k2, v, _ in _CATEGORY_RULES if k2 == key))]
 )
 
 # Señales OSM booleanas → etiqueta de amenidad
@@ -122,6 +136,10 @@ def _subcategory(category: Category, tags: Mapping[str, str], cuisines: list[str
         return tags.get("museum")
     if category is Category.ATTRACTION:
         return tags.get("historic") or tags.get("tourism")
+    if category in (Category.ENTERTAINMENT, Category.MARKET):
+        return tags.get("amenity")
+    if category is Category.PARK:
+        return tags.get("leisure") or tags.get("natural")
     return None
 
 
@@ -145,12 +163,20 @@ def _interests(category: Category, tags: Mapping[str, str], cuisines: list[str])
             return {"art"}
         case Category.PARK:
             return {"nature", "family"}
+        case Category.ENTERTAINMENT:
+            return {"art"}
+        case Category.MARKET:
+            return {"local_food"}
         case Category.CAFE:
             return {"coffee"}
         case Category.BAR:
             return {"nightlife"}
         case Category.ATTRACTION:
-            return {"history", "architecture"} if tags.get("historic") else set()
+            if tags.get("historic"):
+                return {"history", "architecture"}
+            if tags.get("tourism") in {"zoo", "aquarium", "theme_park"}:
+                return {"family"}
+            return {"nature"} if tags.get("tourism") == "viewpoint" else set()
         case Category.RESTAURANT:
             return {"local_food"} if _LOCAL_CUISINES & set(cuisines) else set()
     return set()

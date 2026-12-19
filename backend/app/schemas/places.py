@@ -33,6 +33,7 @@ class PlaceSummary(ApiModel):
     description: str | None = None
     tags: list[TagOut] = Field(default_factory=list)
     opening_hours: str | None = None
+    image: str | None = None
     website: str | None = None
     phone: str | None = None
     avg_rating: float = 0.0
@@ -52,6 +53,7 @@ class PlaceSummary(ApiModel):
             **fields,
             tags=[TagOut.of(t) for t in sorted(tags) if not t.startswith("category:")],
             opening_hours=metadata.get("opening_hours"),
+            image=metadata.get("image"),
             website=metadata.get("website"),
             phone=metadata.get("phone"),
         )

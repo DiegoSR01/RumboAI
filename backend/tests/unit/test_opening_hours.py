@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from app.domain.opening_hours import is_open
+from app.domain.opening_hours import closes_at, is_open
 
 # 2026-12-07 es lunes
 MON_10 = datetime(2026, 12, 7, 10, 0)
@@ -36,3 +36,18 @@ def test_supported_syntax(spec: str, at: datetime, expected: bool) -> None:
 @pytest.mark.parametrize("spec", ["Mo-Fr 08:00-20:00; PH off", "sunrise-sunset", "Mo-Fr", "", None])
 def test_unknown_returns_none(spec: str | None) -> None:
     assert is_open(spec, MON_10) is None
+
+
+@pytest.mark.parametrize(
+    ("spec", "at", "expected"),
+    [
+        ("Mo-Fr 08:00-20:00", MON_10, "20:00"),
+        ("Mo-Su 20:00-02:00", TUE_01, "02:00"),
+        ("Mo-Su 20:00-02:00", MON_22, "02:00"),
+        ("24/7", MON_10, None),
+        ("Mo-Fr 08:00-20:00", MON_22, None),
+        ("sunrise-sunset", MON_10, None),
+    ],
+)
+def test_closes_at(spec: str, at: datetime, expected: str | None) -> None:
+    assert closes_at(spec, at) == expected

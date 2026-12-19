@@ -16,6 +16,7 @@ import json
 import logging
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -24,14 +25,16 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.migrate import migrate
 from app.db.pool import create_pool
+from app.domain.tiles import tiles_inside
 from app.etl.demo import demo_elements
 from app.etl.pipeline import reembed_pending, run_ingest
 from app.etl.sources.http import make_client
 from app.etl.sources.overpass import fetch_elements
-from app.etl.sources.wikidata import fetch_descriptions
+from app.etl.sources.wikidata import fetch_enrichment
 from app.etl.zones import load_zones
+from app.repositories.coverage import CoverageRepository
 from app.repositories.places import PlacesRepository
-from app.services.embeddings import get_embedder
+from app.services.embeddings import Embedder, get_embedder
 
 log = logging.getLogger("app.etl")
 
@@ -53,13 +56,22 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
+@dataclass(frozen=True, slots=True)
+class EtlContext:
+    places: PlacesRepository
+    coverage: CoverageRepository
+    embedder: Embedder
+
+
 async def _with_repo(fn: Any) -> Any:
     settings = get_settings()
     migrate(settings.database_url)
     pool = create_pool(settings.database_url, max_size=4)
     await pool.open()
     try:
-        return await fn(PlacesRepository(pool), get_embedder(settings))
+        return await fn(
+            EtlContext(PlacesRepository(pool), CoverageRepository(pool), get_embedder(settings))
+        )
     finally:
         await pool.close()
 
@@ -71,10 +83,10 @@ async def _ingest(args: argparse.Namespace) -> list[dict[str, Any]]:
     if unknown:
         raise SystemExit(f"Zonas desconocidas: {unknown}. Disponibles: {list(zones)}")
 
-    async def job(repo: PlacesRepository, embedder: Any) -> list[dict[str, Any]]:
+    async def job(ctx: EtlContext) -> list[dict[str, Any]]:
         results = []
         async with make_client() as client:
-            describe = None if args.no_wikidata else partial(fetch_descriptions, client)
+            describe = None if args.no_wikidata else partial(fetch_enrichment, client)
             for key in keys:
                 # Una zona caída (Overpass saturado) no debe impedir ingerir las demás.
                 try:
@@ -84,8 +96,14 @@ async def _ingest(args: argparse.Namespace) -> list[dict[str, Any]]:
                     else:
                         elements = await fetch_elements(client, zones[key].bbox)
                     stats = await run_ingest(
-                        elements=elements, repo=repo, embedder=embedder, fetch_descriptions=describe
+                        elements=elements,
+                        repo=ctx.places,
+                        embedder=ctx.embedder,
+                        fetch_enrichment=describe,
                     )
+                    bbox = zones[key].bbox
+                    tiles = tiles_inside(bbox.south, bbox.west, bbox.north, bbox.east)
+                    await ctx.coverage.mark(tiles, stats.inserted + stats.updated)
                     results.append({"zone": key, **stats.as_dict()})
                 except RuntimeError as exc:
                     log.error("zone failed", extra={"zone": key, "error": str(exc)})
@@ -97,8 +115,8 @@ async def _ingest(args: argparse.Namespace) -> list[dict[str, Any]]:
 
 
 async def _seed_demo() -> dict[str, Any]:
-    async def job(repo: PlacesRepository, embedder: Any) -> dict[str, Any]:
-        stats = await run_ingest(elements=demo_elements(), repo=repo, embedder=embedder)
+    async def job(ctx: EtlContext) -> dict[str, Any]:
+        stats = await run_ingest(elements=demo_elements(), repo=ctx.places, embedder=ctx.embedder)
         return stats.as_dict()
 
     result: dict[str, Any] = await _with_repo(job)
@@ -106,8 +124,8 @@ async def _seed_demo() -> dict[str, Any]:
 
 
 async def _reembed() -> dict[str, int]:
-    async def job(repo: PlacesRepository, embedder: Any) -> dict[str, int]:
-        return {"embedded": await reembed_pending(repo, embedder)}
+    async def job(ctx: EtlContext) -> dict[str, int]:
+        return {"embedded": await reembed_pending(ctx.places, ctx.embedder)}
 
     result: dict[str, int] = await _with_repo(job)
     return result

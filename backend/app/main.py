@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api.container import Container, build_container
-from app.api.routers import catalog, health, me, places, recommendations
+from app.api.routers import catalog, geo, health, me, places, recommendations
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
@@ -51,8 +51,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         try:
             yield
         finally:
-            if llm is not None:
-                await llm.aclose()
+            await app.state.container.aclose()
             await pool.close()
 
     app = FastAPI(
@@ -72,7 +71,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     if container is not None:
         app.state.container = container
     register_error_handlers(app)
-    for router in (health, catalog, recommendations, places, me):
+    for router in (health, catalog, recommendations, places, geo, me):
         app.include_router(router.router)
     return app
 

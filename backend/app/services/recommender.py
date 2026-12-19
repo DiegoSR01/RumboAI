@@ -11,10 +11,10 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from app.core.config import ScoringWeights, Settings
 from app.core.sanitize import sanitize_user_text
+from app.domain.intent import Intent, parse_intent
 from app.domain.mmr import diversify
 from app.domain.models import PlaceCandidate, ScoredPlace, UserContext
 from app.domain.opening_hours import is_open
@@ -39,6 +39,7 @@ from app.schemas.recommendations import (
 )
 from app.services.embeddings import Embedder
 from app.services.profile_service import ProfileContext, ProfileService
+from app.services.timezones import tz_for
 
 
 class Explainer(Protocol):
@@ -65,7 +66,6 @@ class RecommenderService:
         self._settings = settings
         self._explainer = explainer
         self._telemetry = telemetry or LogTelemetry()
-        self._tz = ZoneInfo(settings.default_timezone)
 
     async def recommend(
         self, req: RecommendationRequest, user_id: UUID | None, *, now: datetime | None = None
@@ -74,10 +74,11 @@ class RecommenderService:
         timings = Timings()
         weights = req.weights or s.weights
         query = sanitize_user_text(req.query, s.max_query_chars)
+        intent = parse_intent(query)
 
         with timings.track("profile"):
             profile, dismissed = await asyncio.gather(
-                self._profiles.context(user_id), self._dismissed(user_id)
+                self._profile_for(req, user_id), self._dismissed(user_id)
             )
 
         with timings.track("embedding"):
@@ -104,14 +105,16 @@ class RecommenderService:
                 )
             )
 
+        tz = tz_for(req.lat, req.lon, s.default_timezone)
+        open_now = req.open_now or intent.open_now
         with timings.track("ranking"):
-            local_now = (now or datetime.now(self._tz)).astimezone(self._tz)
+            local_now = (now or datetime.now(tz)).astimezone(tz)
             open_flags = {
                 c.id: is_open(c.metadata.get("opening_hours"), local_now) for c in candidates
             }
-            if req.open_now:  # se excluyen sólo los cerrados con certeza; desconocidos se conservan
+            if open_now:  # se excluyen sólo los cerrados con certeza; desconocidos se conservan
                 candidates = [c for c in candidates if open_flags[c.id] is not False]
-            ranked = self._rank(candidates, req, profile, dismissed, weights)
+            ranked = self._rank(candidates, req, profile, intent, dismissed, weights)
 
         explanations: dict[UUID, ExplanationOut] = {}
         if req.explain and self._explainer and ranked:
@@ -126,6 +129,9 @@ class RecommenderService:
             candidates=len(candidates),
             personalized=profile.vector is not None or bool(profile.wanted_tags),
             query=query,
+            understood=intent.labels,
+            open_now_applied=open_now,
+            timezone=str(tz),
             weights=weights,
             timings_ms=timings.as_dict(),
         )
@@ -148,10 +154,14 @@ class RecommenderService:
         """Explicaciones bajo demanda para lugares ya mostrados (ADR-005: fuera de la ruta crítica)."""
         timings = Timings()
         query = sanitize_user_text(req.query, self._settings.max_query_chars)
-        profile = await self._profiles.context(user_id)
+        intent = parse_intent(query)
+        profile = await self._profile_for(req, user_id)
         with timings.track("candidates"):
             candidates = await self._places.get_many(req.place_ids, (req.lat, req.lon))
-        ctx = UserContext(wanted_tags=profile.wanted_tags, budget_level=profile.budget_level)
+        ctx = UserContext(
+            wanted_tags=profile.wanted_tags | intent.tags,
+            budget_level=intent.budget_level or profile.budget_level,
+        )
         scored = score_candidates(candidates, ctx, self._params(self._settings.weights))
         by_id = {sp.place.id: sp for sp in scored}
         ordered = [by_id[pid] for pid in req.place_ids if pid in by_id]
@@ -175,13 +185,15 @@ class RecommenderService:
         candidates: list[PlaceCandidate],
         req: RecommendationRequest,
         profile: ProfileContext,
+        intent: Intent,
         dismissed: frozenset[UUID],
         weights: ScoringWeights,
     ) -> list[ScoredPlace]:
         s = self._settings
+        budget = BUDGET_LEVEL[req.budget] if req.budget else intent.budget_level
         ctx = UserContext(
-            wanted_tags=profile.wanted_tags,
-            budget_level=BUDGET_LEVEL[req.budget] if req.budget else profile.budget_level,
+            wanted_tags=profile.wanted_tags | intent.tags,
+            budget_level=budget or profile.budget_level,
             dismissed_place_ids=dismissed,
         )
         scored = score_candidates(candidates, ctx, self._params(weights))
@@ -192,6 +204,14 @@ class RecommenderService:
             near_m=s.mmr_near_distance_m,
             limit=req.limit,
         )
+
+    async def _profile_for(
+        self, req: RecommendationRequest | ExplanationRequest, user_id: UUID | None
+    ) -> ProfileContext:
+        prefs = getattr(req, "preferences", None)
+        if user_id is None and prefs is not None:
+            return await self._profiles.context_from_preferences(prefs)
+        return await self._profiles.context(user_id)
 
     def _params(self, weights: ScoringWeights) -> ScoringParams:
         return ScoringParams(

@@ -12,6 +12,7 @@ from app.core.config import ScoringWeights
 from app.domain.taxonomy import Budget, Category
 from app.schemas.base import ApiModel
 from app.schemas.places import PlaceSummary, TagOut
+from app.schemas.profile import Preferences
 
 _TAG_RE = re.compile(r"^[a-z_]+:[a-z0-9_]+$")
 
@@ -38,6 +39,9 @@ class RecommendationRequest(Location):
     limit: int = Field(10, ge=1, le=50)
     explain: bool = Field(False, description="Genera explicaciones IA para el Top-K (RF-06)")
     weights: ScoringWeights | None = Field(None, description="Sobrescribe pesos de RN-01")
+    preferences: Preferences | None = Field(
+        None, description="Gustos de un invitado (guardados en su navegador); se ignoran con sesión"
+    )
 
     @field_validator("required_tags")
     @classmethod
@@ -84,6 +88,11 @@ class RecommendationMeta(ApiModel):
     candidates: int
     personalized: bool
     query: str | None
+    understood: list[str] = Field(
+        default_factory=list, description="Lo que se entendió de la consulta"
+    )
+    open_now_applied: bool = False
+    timezone: str
     weights: ScoringWeights
     timings_ms: dict[str, float]
 
@@ -96,6 +105,7 @@ class RecommendationResponse(ApiModel):
 class ExplanationRequest(Location):
     place_ids: list[UUID] = Field(min_length=1, max_length=10)
     query: str | None = Field(None, max_length=500)
+    preferences: Preferences | None = None
 
 
 class ExplanationItem(ApiModel):

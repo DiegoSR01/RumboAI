@@ -91,6 +91,23 @@ class ProfileService:
         )
         return await self.get(user_id)
 
+    async def context_from_preferences(self, prefs: Preferences) -> ProfileContext:
+        """Contexto para un invitado cuyos gustos viven en su navegador (sin cuenta)."""
+        text = preference_text(prefs)
+        vector = await asyncio.to_thread(self._embedder.embed_query, text) if text else None
+        return self._build_context(prefs, vector, explicit=True)
+
+    def _build_context(
+        self, prefs: Preferences, vector: Vector | None, *, explicit: bool
+    ) -> ProfileContext:
+        return ProfileContext(
+            vector=vector,
+            wanted_tags=preference_tags(prefs),
+            budget_level=BUDGET_LEVEL[prefs.budget] if prefs.budget else None,
+            radius_m=prefs.radius_m if explicit else None,
+            summary=preference_text(prefs),
+        )
+
     async def context(self, user_id: UUID | None) -> ProfileContext:
         if user_id is None:
             return ANONYMOUS
@@ -98,13 +115,7 @@ class ProfileService:
         if row is None:
             return ANONYMOUS
         prefs = Preferences.model_validate(row.preferences)
-        return ProfileContext(
-            vector=row.preference_embedding,
-            wanted_tags=preference_tags(prefs),
-            budget_level=BUDGET_LEVEL[prefs.budget] if prefs.budget else None,
-            radius_m=prefs.radius_m if row.preferences else None,
-            summary=preference_text(prefs),
-        )
+        return self._build_context(prefs, row.preference_embedding, explicit=bool(row.preferences))
 
     def recompute_only(
         self, base: Vector | None, implicit: Vector | None

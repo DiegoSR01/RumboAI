@@ -22,12 +22,13 @@ from app.domain.dedup import NAME_SIMILARITY_THRESHOLD as NAME_THRESHOLD
 from app.domain.models import PlaceRecord
 from app.etl.describe import build_document, content_hash
 from app.etl.normalize import normalize_elements
+from app.etl.sources.wikidata import Enrichment
 from app.repositories.places import PlacesRepository
 from app.services.embeddings import Embedder
 
 log = logging.getLogger(__name__)
 
-DescriptionFetcher = Callable[[Sequence[str]], Awaitable[Mapping[str, str]]]
+DescriptionFetcher = Callable[[Sequence[str]], Awaitable[Mapping[str, Enrichment]]]
 
 
 @dataclass
@@ -66,8 +67,8 @@ async def enrich(records: list[PlaceRecord], fetch: DescriptionFetcher | None) -
     qids = [r.wikidata for r in records if r.wikidata]
     if fetch is None or not qids:
         return records
-    descriptions = await fetch(qids)
-    return [r.with_description(descriptions.get(r.wikidata or "")) for r in records]
+    found = await fetch(qids)
+    return [r.enriched(found.get(r.wikidata or "")) for r in records]
 
 
 async def drop_existing_duplicates(
@@ -86,7 +87,7 @@ async def drop_existing_duplicates(
 
 
 async def reembed_pending(
-    repo: PlacesRepository, embedder: Embedder, *, batch_size: int = 64
+    repo: PlacesRepository, embedder: Embedder, *, batch_size: int = 256
 ) -> int:
     """Vectoriza en lotes todos los lugares marcados con ``needs_reembed``."""
     total = 0
@@ -115,7 +116,7 @@ async def run_ingest(
     elements: Sequence[Mapping[str, Any]],
     repo: PlacesRepository,
     embedder: Embedder,
-    fetch_descriptions: DescriptionFetcher | None = None,
+    fetch_enrichment: DescriptionFetcher | None = None,
 ) -> IngestStats:
     started = time.perf_counter()
     stats = IngestStats(fetched=len(elements))
@@ -126,7 +127,7 @@ async def run_ingest(
     records = deduplicate(records, prefer=richer)
     stats.after_batch_dedup = len(records)
 
-    records = await enrich(records, fetch_descriptions)
+    records = await enrich(records, fetch_enrichment)
     stats.with_description = sum(1 for r in records if r.description)
 
     records, stats.skipped_existing_duplicates = await drop_existing_duplicates(repo, records)

@@ -96,3 +96,20 @@ def _parse_time_range(token: str) -> tuple[int, int]:
     if end <= start:
         end += 1440  # cruza medianoche
     return start, end
+
+
+def closes_at(spec: str | None, at: datetime) -> str | None:
+    """Hora de cierre ("21:00") del tramo abierto en ``at``; ``None`` si no aplica o 24/7."""
+    if not spec or spec.strip() == "24/7":
+        return None
+    try:
+        schedule = parse(spec)
+    except UnsupportedSyntax:
+        return None
+    day, minute = at.weekday(), at.hour * 60 + at.minute
+    ends = [end for start, end in schedule[day] if start <= minute < end]
+    ends += [end - 1440 for _, end in schedule[(day - 1) % 7] if end > 1440 and minute < end - 1440]
+    if not ends:
+        return None
+    end = max(ends) % 1440
+    return f"{end // 60:02d}:{end % 60:02d}"

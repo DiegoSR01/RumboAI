@@ -91,8 +91,14 @@ class Settings(BaseSettings):
     explain_top_k: int = 5
     explanation_cache_ttl_s: int = 7 * 24 * 3600
 
+    # --- Cobertura mundial bajo demanda ------------------------------------
+    explore_radius_m: int = 2_500
+    coverage_max_age_days: int = 45
+
     # --- Seguridad --------------------------------------------------------
     ai_rate_limit_per_minute: int = 20
+    geo_rate_limit_per_minute: int = 90
+    explore_rate_limit_per_minute: int = 10
     max_query_chars: int = 300
 
     # --- Observabilidad ---------------------------------------------------

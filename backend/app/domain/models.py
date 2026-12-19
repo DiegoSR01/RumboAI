@@ -28,6 +28,14 @@ class PlaceRecord:
         value = self.metadata.get("wikidata")
         return str(value) if value else None
 
+    def enriched(self, extra: Any) -> PlaceRecord:
+        """Aplica un enriquecimiento externo (``description`` e ``image``) si existe."""
+        if extra is None:
+            return self
+        rec = self.with_description(getattr(extra, "description", None))
+        image = getattr(extra, "image", None)
+        return replace(rec, metadata={**rec.metadata, "image": image}) if image else rec
+
     def with_description(self, description: str | None) -> PlaceRecord:
         """Añade texto enciclopédico conservando la descripción propia de OSM si existe."""
         if not description or description == self.description:

@@ -216,10 +216,16 @@ class PlacesRepository:
             RETURNING (xmax = 0) AS inserted
         """
         inserted = 0
-        async with self._pool.connection() as conn, conn.transaction():
-            for rec, digest in records:
-                row = await (await conn.execute(query, _record_params(rec, digest))).fetchone()
+        async with self._pool.connection() as conn, conn.transaction(), conn.cursor() as cur:
+            # executemany en modo pipeline: un solo viaje de red para miles de filas.
+            await cur.executemany(
+                query, [_record_params(rec, digest) for rec, digest in records], returning=True
+            )
+            while True:
+                row = await cur.fetchone()
                 inserted += bool(row and row["inserted"])
+                if not cur.nextset():
+                    break
         return UpsertStats(inserted=inserted, updated=len(records) - inserted)
 
     async def existing_neighbors(
