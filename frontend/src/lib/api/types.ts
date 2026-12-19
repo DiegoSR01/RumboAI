@@ -24,6 +24,9 @@ export type ProfileOut = Schemas["ProfileOut"];
 export type InteractionIn = Schemas["InteractionIn"];
 export type InteractionOut = Schemas["InteractionOut"];
 export type CollectionOut = Schemas["CollectionOut"];
+export type GeoPlace = Schemas["GeoPlace"];
+export type EnsureAreaResponse = Schemas["EnsureAreaResponse"];
+export type RecommendationMeta = Schemas["RecommendationMeta"];
 export type Category = NonNullable<RecommendationRequest["categories"]>[number];
 export type Budget = NonNullable<RecommendationRequest["budget"]>;
 

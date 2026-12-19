@@ -1,16 +1,20 @@
-import type { LatLon, RecommendationRequest } from "./api/types";
+import type { Budget, Category, LatLon, Preferences, RecommendationRequest } from "./api/types";
 
 export interface FilterState {
   query: string;
-  categories: NonNullable<RecommendationRequest["categories"]>;
+  categories: Category[];
   radiusM: number;
-  exploreCity: boolean;
   openNow: boolean;
-  budget: RecommendationRequest["budget"];
+  budget: Budget | null;
 }
 
 /** Traduce el estado de la UI al contrato del backend (sin campos vacíos). */
-export function buildRecommendationRequest(f: FilterState, at: LatLon, limit = 15): RecommendationRequest {
+export function buildRecommendationRequest(
+  f: FilterState,
+  at: LatLon,
+  preferences?: Preferences | null,
+  limit = 20,
+): RecommendationRequest {
   const query = f.query.trim();
   return {
     lat: at.lat,
@@ -18,10 +22,11 @@ export function buildRecommendationRequest(f: FilterState, at: LatLon, limit = 1
     limit,
     query: query || null,
     categories: f.categories.length ? f.categories : null,
-    radius_m: f.exploreCity ? null : f.radiusM,
-    explore_city: f.exploreCity,
+    radius_m: f.radiusM,
+    explore_city: false,
     open_now: f.openNow,
     budget: f.budget ?? null,
     explain: false,
+    preferences: preferences ?? null,
   };
 }

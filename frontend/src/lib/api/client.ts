@@ -4,6 +4,8 @@
  */
 import type {
   Catalog,
+  EnsureAreaResponse,
+  GeoPlace,
   CollectionOut,
   ExplanationRequest,
   ExplanationResponse,
@@ -56,7 +58,7 @@ export async function parseError(res: Response): Promise<ApiError> {
 export function createApiClient(getToken: TokenProvider, baseUrl: string = API_URL) {
   async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     const token = await getToken();
-    const timeout = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
+    const timeout = AbortSignal.timeout(opts.timeoutMs ?? 70_000); // Render free despierta en ~50 s
     const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
     const res = await fetch(`${baseUrl}${path}`, {
       method: opts.method ?? "GET",
@@ -83,6 +85,23 @@ export function createApiClient(getToken: TokenProvider, baseUrl: string = API_U
         timeoutMs: 8_000,
       }),
     place: (id: string) => request<PlaceDetail>(`/v1/places/${id}`),
+    geoSearch: (q: string, near?: { lat: number; lon: number }, signal?: AbortSignal) => {
+      const params = new URLSearchParams({ q });
+      if (near) {
+        params.set("lat", near.lat.toFixed(3));
+        params.set("lon", near.lon.toFixed(3));
+      }
+      return request<GeoPlace[]>(`/v1/geo/search?${params}`, { signal, timeoutMs: 8_000 });
+    },
+    geoReverse: (lat: number, lon: number) =>
+      request<GeoPlace>(`/v1/geo/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`, { timeoutMs: 8_000 }),
+    ensureArea: (lat: number, lon: number, radiusM: number, signal?: AbortSignal) =>
+      request<EnsureAreaResponse>("/v1/areas/ensure", {
+        method: "POST",
+        body: { lat, lon, radius_m: radiusM },
+        signal,
+        timeoutMs: 90_000,
+      }),
     profile: () => request<ProfileOut>("/v1/me/profile"),
     saveProfile: (prefs: Preferences) =>
       request<ProfileOut>("/v1/me/profile", { method: "PUT", body: prefs }),

@@ -12,8 +12,11 @@
 
 ### 🌐 Demo en vivo: **[rumbo-ai-three.vercel.app](https://rumbo-ai-three.vercel.app)**
 
-3,135 lugares reales de OpenStreetMap en Toluca, Metepec y CDMX (Centro, Roma-Condesa,
-Coyoacán), actualizados cada semana por el ETL. Frontend en Vercel, API en Render
+Funciona en **cualquier ciudad del mundo**: eliges un destino (o tu ubicación), y si es la primera
+vez que alguien busca ahí, la API lee los lugares de OpenStreetMap al momento, los normaliza,
+los vectoriza y los deja listos para las siguientes búsquedas. Entiende intenciones como
+“tacos baratos abiertos ahora” o “museo para ir con niños”, y explica por qué cada lugar encaja.
+Guardados y gustos funcionan sin cuenta (en el navegador). Frontend en Vercel, API en Render
 ([`/docs`](https://rumboai-api.onrender.com/docs)) y PostgreSQL + PostGIS + pgvector en Neon.
 
 > La API usa el plan gratuito de Render: tras 15 min sin tráfico se duerme y la primera
@@ -95,7 +98,9 @@ make web           # http://localhost:3000
 | `POST` | `/v1/recommendations` | Búsqueda híbrida (invitado o autenticado). Filtros: radio, ciudad completa, categorías, etiquetas, abierto ahora, presupuesto, pesos |
 | `POST` | `/v1/recommendations/explanations` | Explicaciones RAG bajo demanda (rate limit por IP) |
 | `GET` | `/v1/places/{id}` | Ficha con reseñas y estado "abierto ahora" |
-| `GET` | `/v1/catalog` | Opciones para onboarding y filtros |
+| `GET` | `/v1/catalog` | Opciones para gustos y filtros |
+| `GET` | `/v1/geo/search`, `/v1/geo/reverse` | Destinos de todo el mundo (Photon/OSM) |
+| `POST` | `/v1/areas/ensure` | Explora bajo demanda una zona aún no cubierta (Overpass → ETL) |
 | `GET/PUT` | `/v1/me/profile` | Gustos explícitos (RF-02) |
 | `POST/GET` | `/v1/me/interactions` | view · save · visit · dismiss · review (RF-08) |
 | `CRUD` | `/v1/me/collections[/{id}/places]` | Colecciones de guardados |
@@ -106,8 +111,8 @@ frontend se generan desde aquí con `make contract`).
 
 ## Calidad
 
-- **164 pruebas backend** (unitarias + integración sobre PostGIS/pgvector reales), ~94 % de cobertura;
-  **11 pruebas frontend** (Vitest).
+- **207 pruebas backend** (unitarias + integración sobre PostGIS/pgvector reales), ~95 % de cobertura;
+  **14 pruebas frontend** (Vitest).
 - `ruff` + `mypy` estricto en backend; `eslint` + `tsc --strict` en frontend.
 - Benchmark RNF-01 con 50 000 lugares sintéticos (`backend/scripts/benchmark.py`):
 

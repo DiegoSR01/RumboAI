@@ -112,6 +112,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/geo/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Autocompletar destinos */
+        get: operations["search_v1_geo_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/geo/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nombre de un punto del mapa */
+        get: operations["reverse_v1_geo_reverse_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/areas/ensure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explora una zona nueva del mundo si aún no tiene datos
+         * @description Idempotente: si la zona ya está cubierta responde al instante (`covered`). Si no, la ingiere en vivo desde OpenStreetMap (`explored`) en unos segundos.
+         */
+        post: operations["ensure_area_v1_areas_ensure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/profile": {
         parameters: {
             query?: never;
@@ -247,7 +301,7 @@ export interface components {
          * Category
          * @enum {string}
          */
-        Category: "restaurant" | "cafe" | "bar" | "museum" | "gallery" | "attraction" | "park";
+        Category: "restaurant" | "cafe" | "bar" | "museum" | "gallery" | "attraction" | "park" | "entertainment" | "market";
         /** CollectionIn */
         CollectionIn: {
             /** Name */
@@ -277,6 +331,34 @@ export interface components {
             created_at: string;
             /** Places */
             places: components["schemas"]["PlaceSummary"][];
+        };
+        /** EnsureAreaRequest */
+        EnsureAreaRequest: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /**
+             * Radius M
+             * @default 3000
+             */
+            radius_m?: number;
+        };
+        /** EnsureAreaResponse */
+        EnsureAreaResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "covered" | "explored" | "unavailable";
+            /** Tiles */
+            tiles: number;
+            /** Explored Tiles */
+            explored_tiles: number;
+            /** Places Added */
+            places_added: number;
+            /** Seconds */
+            seconds: number;
         };
         /** ExplanationItem */
         ExplanationItem: {
@@ -309,6 +391,7 @@ export interface components {
             place_ids: string[];
             /** Query */
             query?: string | null;
+            preferences?: components["schemas"]["Preferences-Input"] | null;
         };
         /** ExplanationResponse */
         ExplanationResponse: {
@@ -318,6 +401,26 @@ export interface components {
             timings_ms: {
                 [key: string]: number;
             };
+        };
+        /** GeoPlace */
+        GeoPlace: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Kind */
+            kind: string;
+            /** Country */
+            country: string | null;
+            /**
+             * Radius M
+             * @description Radio sugerido al usarlo como destino
+             */
+            radius_m: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -405,6 +508,8 @@ export interface components {
             tags: components["schemas"]["TagOut"][];
             /** Opening Hours */
             opening_hours: string | null;
+            /** Image */
+            image: string | null;
             /** Website */
             website: string | null;
             /** Phone */
@@ -451,6 +556,8 @@ export interface components {
             tags: components["schemas"]["TagOut"][];
             /** Opening Hours */
             opening_hours: string | null;
+            /** Image */
+            image: string | null;
             /** Website */
             website: string | null;
             /** Phone */
@@ -574,6 +681,18 @@ export interface components {
             personalized: boolean;
             /** Query */
             query: string | null;
+            /**
+             * Understood
+             * @description Lo que se entendió de la consulta
+             */
+            understood: string[];
+            /**
+             * Open Now Applied
+             * @default false
+             */
+            open_now_applied: boolean;
+            /** Timezone */
+            timezone: string;
             weights: components["schemas"]["ScoringWeights"];
             /** Timings Ms */
             timings_ms: {
@@ -631,6 +750,8 @@ export interface components {
             explain?: boolean;
             /** @description Sobrescribe pesos de RN-01 */
             weights?: components["schemas"]["ScoringWeights"] | null;
+            /** @description Gustos de un invitado (guardados en su navegador); se ignoran con sesión */
+            preferences?: components["schemas"]["Preferences-Input"] | null;
         };
         /** RecommendationResponse */
         RecommendationResponse: {
@@ -866,6 +987,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_v1_geo_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                lat?: number | null;
+                lon?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoPlace"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reverse_v1_geo_reverse_get: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeoPlace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ensure_area_v1_areas_ensure_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnsureAreaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsureAreaResponse"];
                 };
             };
             /** @description Validation Error */

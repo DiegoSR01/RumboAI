@@ -1,25 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRecommendationRequest, type FilterState } from "./search";
+import { buildRecommendationRequest } from "./search";
 
-const base: FilterState = { query: "", categories: [], radiusM: 5000, exploreCity: false, openNow: false, budget: null };
-const at = { lat: 19.29, lon: -99.65 };
+const base = { query: "  ", categories: [], radiusM: 3000, openNow: false, budget: null };
 
 describe("buildRecommendationRequest", () => {
-  it("omits empty values and keeps radius", () => {
-    const req = buildRecommendationRequest({ ...base, query: "   " }, at);
-    expect(req).toMatchObject({ lat: 19.29, lon: -99.65, query: null, categories: null, radius_m: 5000, explain: false });
+  it("omits empty fields", () => {
+    const req = buildRecommendationRequest(base, { lat: 1, lon: 2 });
+    expect(req).toMatchObject({ lat: 1, lon: 2, query: null, categories: null, radius_m: 3000, preferences: null });
   });
 
-  it("explore city removes the radius (RN-02)", () => {
-    const req = buildRecommendationRequest({ ...base, exploreCity: true, query: " café " }, at);
-    expect(req.radius_m).toBeNull();
-    expect(req.explore_city).toBe(true);
-    expect(req.query).toBe("café");
-  });
-
-  it("passes categories and budget", () => {
-    const req = buildRecommendationRequest({ ...base, categories: ["cafe"], budget: "low" }, at, 5);
-    expect(req).toMatchObject({ categories: ["cafe"], budget: "low", limit: 5 });
+  it("sends intent, categories and guest preferences", () => {
+    const req = buildRecommendationRequest(
+      { ...base, query: " tacos baratos ", categories: ["restaurant"], openNow: true },
+      { lat: 1, lon: 2 },
+      { categories: ["cafe"] },
+    );
+    expect(req.query).toBe("tacos baratos");
+    expect(req.categories).toEqual(["restaurant"]);
+    expect(req.open_now).toBe(true);
+    expect(req.preferences).toEqual({ categories: ["cafe"] });
   });
 });
