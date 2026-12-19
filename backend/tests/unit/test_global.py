@@ -70,6 +70,24 @@ PHOTON = {
 }
 
 
+OPEN_METEO = {
+    "name": "Kioto",
+    "latitude": 35.02107,
+    "longitude": 135.75385,
+    "feature_code": "PPLA",
+    "country": "Japón",
+    "admin1": "Prefectura de Kioto",
+    "admin2": "Kioto",
+}
+
+NOMINATIM = {
+    "lat": "19.4190",
+    "lon": "-99.1620",
+    "addresstype": "suburb",
+    "address": {"suburb": "Roma Norte", "city": "Ciudad de México", "country": "México"},
+}
+
+
 class TestGeocoding:
     async def test_search_parses_and_caches(self) -> None:
         calls = []
@@ -98,9 +116,74 @@ class TestGeocoding:
         svc = GeocodingService(
             httpx.AsyncClient(transport=httpx.MockTransport(lambda r: responses.pop(0))),
             "https://p.test",
+            search_fallback_url=None,
         )
         assert await svc.search("Kioto") == []
+        svc._primary_down_until = 0.0  # pasa el enfriamiento
         assert len(await svc.search("Kioto")) == 1
+
+    async def test_primary_is_skipped_while_cooling_down(self) -> None:
+        hosts: list[str] = []
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            hosts.append(req.url.host)
+            if req.url.host == "p.test":
+                return httpx.Response(503)
+            return httpx.Response(200, json={"results": [OPEN_METEO]})
+
+        svc = GeocodingService(
+            httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+            "https://p.test",
+            search_fallback_url="https://om.test",
+        )
+        await svc.search("Kioto")
+        await svc.search("Kyoto")
+        assert hosts == ["p.test", "om.test", "om.test"]
+
+    async def test_search_falls_back_to_open_meteo_without_caching(self) -> None:
+        photon_up = False
+
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.url.host == "p.test":
+                return httpx.Response(200, json=PHOTON) if photon_up else httpx.Response(503)
+            assert req.url.params["language"] == "es"
+            return httpx.Response(200, json={"results": [OPEN_METEO]})
+
+        svc = GeocodingService(
+            httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+            "https://p.test",
+            search_fallback_url="https://om.test",
+        )
+        [res] = await svc.search("Kioto")
+        assert (res.name, res.label, res.kind, res.radius_m) == (
+            "Kioto",
+            "Kioto, Prefectura de Kioto, Japón",
+            "city",
+            5000,
+        )
+        photon_up = True  # el principal se recupera: la respuesta de respaldo no quedó en caché
+        svc._primary_down_until = 0.0
+        [res] = await svc.search("Kioto")
+        assert res.label == "Kyoto, Kyoto Prefecture, Japan"
+
+    async def test_reverse_falls_back_to_nominatim(self) -> None:
+        def handler(req: httpx.Request) -> httpx.Response:
+            if req.url.host == "p.test":
+                raise httpx.ConnectError("All connection attempts failed")
+            return httpx.Response(200, json=NOMINATIM)
+
+        svc = GeocodingService(
+            httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+            "https://p.test",
+            reverse_fallback_url="https://nom.test",
+        )
+        res = await svc.reverse(19.419, -99.162)
+        assert res is not None
+        assert (res.name, res.label, res.kind) == (
+            "Roma Norte",
+            "Roma Norte, Ciudad de México, México",
+            "district",
+        )
 
     async def test_reverse(self) -> None:
         svc = GeocodingService(

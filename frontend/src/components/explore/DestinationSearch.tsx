@@ -94,7 +94,7 @@ export function DestinationSearch({ destination, onPick }: Props) {
   const noMatches = typed && !loading && text.trim().length >= 2 && results.length === 0;
   const showList = open;
   return (
-    <div ref={wrap} className="relative min-w-0 flex-1">
+    <div ref={wrap} className="relative min-w-0 flex-1 md:min-w-[230px]">
       <label htmlFor={`${listId}-input`} className="sr-only">
         Destino
       </label>
