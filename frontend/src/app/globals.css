@@ -136,3 +136,8 @@ body {
     transition: none;
   }
 }
+
+/* Teselas de OSM un poco más suaves para que los pines destaquen. */
+.rumbo-tiles {
+  filter: saturate(0.7) brightness(1.03) contrast(0.95);
+}

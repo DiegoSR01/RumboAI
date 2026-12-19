@@ -1,7 +1,7 @@
 /** Aparece sólo cuando una zona nueva se está explorando por primera vez (tarda unos segundos). */
 export function ExploringOverlay({ label }: { label: string }) {
   return (
-    <div className="pointer-events-none absolute inset-0 z-[900] grid place-items-center bg-paper/55 backdrop-blur-[2px]" role="status" aria-live="polite">
+    <div className="pointer-events-none absolute inset-0 z-[900] grid place-items-center bg-paper/55 backdrop-blur-[2px] lg:pl-[460px]" role="status" aria-live="polite">
       <div className="flex max-w-xs flex-col items-center gap-3 rounded-3xl bg-surface px-7 py-6 text-center shadow-[0_20px_50px_rgb(22_36_58_/_0.2)]">
         <svg viewBox="0 0 64 64" className="size-16" aria-hidden>
           <circle cx="32" cy="32" r="29" fill="none" stroke="#16243a" strokeWidth="3" />

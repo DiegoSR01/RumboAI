@@ -33,6 +33,14 @@ function zoomFor(radiusM: number): number {
   return radiusM <= 1_000 ? 15 : radiusM <= 3_000 ? 14 : radiusM <= 5_000 ? 13 : 12;
 }
 
+/** En escritorio el panel y la barra flotan sobre el mapa: el encuadre deja ese espacio libre. */
+function framePadding(map: L.Map): L.FitBoundsOptions {
+  const wide = map.getSize().x >= 1024;
+  return wide
+    ? { paddingTopLeft: [480, 110], paddingBottomRight: [40, 40] }
+    : { paddingTopLeft: [24, 24], paddingBottomRight: [24, 24] };
+}
+
 /** Mueve la cámara sólo cuando cambia el destino o llegan resultados nuevos. */
 function Camera({ destination, radiusM, items }: { destination: Destination; radiusM: number; items: RecommendationItem[] }) {
   const map = useMap();
@@ -42,13 +50,14 @@ function Camera({ destination, radiusM, items }: { destination: Destination; rad
   useEffect(() => {
     if (lastKey.current !== key) {
       lastKey.current = key;
-      map.flyTo([destination.lat, destination.lon], zoomFor(radiusM), { duration: 0.8 });
+      const area = L.latLng(destination.lat, destination.lon).toBounds(radiusM * 2);
+      map.flyToBounds(area, { ...framePadding(map), maxZoom: zoomFor(radiusM) + 1, duration: 0.8 });
       return;
     }
     if (items.length) {
       const bounds = L.latLngBounds(items.map((i) => [i.place.lat, i.place.lon] as [number, number]));
       bounds.extend([destination.lat, destination.lon]);
-      map.flyToBounds(bounds, { padding: [48, 48], maxZoom: 16, duration: 0.6 });
+      map.flyToBounds(bounds, { ...framePadding(map), maxZoom: 16, duration: 0.6 });
     }
   }, [map, key, destination.lat, destination.lon, radiusM, items]);
   return null;
@@ -115,10 +124,10 @@ export default function ExploreMap({ destination, radiusM, items, activeId, focu
       scrollWheelZoom
     >
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-        subdomains="abcd"
-        maxZoom={20}
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        className="rumbo-tiles"
+        maxZoom={19}
       />
       <ZoomControl position="bottomright" />
       <Camera destination={destination} radiusM={radiusM} items={items} />
